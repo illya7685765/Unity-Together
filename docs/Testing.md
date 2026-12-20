@@ -5,12 +5,37 @@
 | Compile the editor code and scene test with Roslyn against Unity 6000.3.20f1 managed assemblies | Passed |
 | Windows launcher build, empty and populated previews, install into a scratch project, switch to Open Unity | Passed |
 | Windows TCP loopback with one host and two clients | Passed |
-| Execute the scene test in Unity | Blocked by local Unity Licensing Client initialization |
+| Room protocol, scene changes and file handling with editor test doubles | 21 checks passed in four runs with byte-identical CSV output |
+| Execute the scene test in Unity | Both disposable projects timed out during Unity Licensing Client initialization |
 | Two Unity editors on separate PCs, VPN latency, large scenes and sustained use | Unverified |
 
 ## Reproduce
 
 Run `Build.cmd` in a Windows checkout. The transport check uses the shipping Wire class and an ephemeral loopback port. It checks Unicode, two 2 MB transfers, an ordered stream of 100 messages, a response in the opposite direction and disconnect detection. It does not simulate the Unity scene graph or the room protocol.
+
+## Room test and GIF
+
+The [loopback harness](../Tests/Loopback) compiles the shipping `Wire`, `Room`, `SceneMirror` and `Files` sources directly. Two room instances run in one process on Windows, with separate scene state and a real TCP connection on 127.0.0.1. The tests replace Unity's scene and asset APIs with in-memory objects, use System.Text.Json for serialization and advance the editor clock manually. A temporary directory isolates snapshot and file writes.
+
+The assertions exercise a rejected invite, the initial snapshot, presence, Unicode chat, object locking and rollback, two-way edits, cube creation, parenting, component fields, deletion, draft ownership, file approval and overwrite protection, a Play invitation, checkpoint scheduling and disconnect cleanup.
+
+The GIF is a **rendered replay of test data**. A scripted drag moves the blue cube from the host, then the guest lifts and stacks the orange cube. The sequence reverses to loop. At each step the test waits for the rooms to agree and records both sets of positions independently. The cursor indicates the scripted input. The renderer uses two camera angles and plays the 88 samples at 10 fps. This measures convergence only. Actual editor interaction, native serialization, asset imports, Play mode and latency between PCs still require manual testing.
+
+From a checkout with the .NET 10 SDK, run the following in PowerShell to generate a new trace. No Unity installation is needed for this step.
+
+```powershell
+dotnet run --project Tests/Loopback -- trace.csv
+```
+
+For the optional GIF, use Windows with the .NET Framework compiler and FFmpeg. The last command writes a new file in the current folder.
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:Replay.exe Tests\Replay.cs
+.\Replay.exe trace.csv replay-frames
+ffmpeg -framerate 10 -i replay-frames/%03d.png -frames:v 88 -filter_complex "scale=936:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" -loop 0 cubes.gif
+```
+
+## Unity editor check
 
 For the editor check, use a **fresh disposable project** with Unity 6000.3.20f1. Copy the embedded Plugin folder into Packages/com.illya.unity-together. Copy Tests/Check.cs into that package's Editor folder so it shares the assembly. Close the project. From a command prompt with the editor on PATH, run
 

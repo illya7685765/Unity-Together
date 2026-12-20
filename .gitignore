@@ -2,6 +2,10 @@
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
+Tests/Loopback/bin/
+/trace.csv
+/replay-frames/
+/cubes.gif
 [Ll]ogs/
 UserSettings/
 Assets/TogetherSessions*
@@ -14,4 +18,3 @@ Assets/TogetherInbox*
 *.exe
 *.zip
 .env
-
