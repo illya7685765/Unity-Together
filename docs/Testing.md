@@ -1,9 +1,9 @@
-# Verification • 0.1.0 alpha
+# Verification • 0.1.1 launcher / 0.1.0 editor alpha
 
 | Check | Status |
 | --- | --- |
 | Compile the editor code and scene test with Roslyn against Unity 6000.3.20f1 managed assemblies | Passed |
-| Windows launcher build, preview and package installation into a scratch project | Passed |
+| Windows launcher build, empty and populated previews, install into a scratch project, switch to Open Unity | Passed |
 | Windows TCP loopback with one host and two clients | Passed |
 | Execute the scene test in Unity | Blocked by local Unity Licensing Client initialization |
 | Two Unity editors on separate PCs, VPN latency, large scenes and sustained use | Unverified |

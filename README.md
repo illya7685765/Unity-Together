@@ -2,19 +2,27 @@
 
 **Build a Unity scene with friends in real time.** Host a room directly in the editor, share the invite, and see where everyone is working.
 
-[**Download for Windows**](https://github.com/illya7685765/Unity-Together/raw/main/downloads/UnityTogether-0.1.0.zip) · [Українська інструкція](docs/UA.md) · [Testing](docs/Testing.md)
+[**Download for Windows**](https://github.com/illya7685765/Unity-Together/raw/main/downloads/UnityTogether-0.1.1.zip) · [Українська інструкція](docs/UA.md) · [Testing](docs/Testing.md)
 
 ![Unity 6.3](https://img.shields.io/badge/Unity-6.3-212938) ![Alpha](https://img.shields.io/badge/status-alpha-59eac7) ![LAN and VPN](https://img.shields.io/badge/network-LAN%20%2F%20VPN-304762)
 
 > [!IMPORTANT]
 > **Experimental editor tool.** Use a disposable copy or a clean Git branch. Every participant can edit or delete scene objects. Only join trusted people on a private LAN or encrypted VPN. The TCP connection itself is unencrypted. Never expose the port publicly.
 
-![Unity Together Windows installer in Ukrainian](docs/setup.png)
+![Unity Together 0.1.1 project picker with example projects](docs/setup.png)
+
+**Windows launcher 0.1.1** finds local projects and shows the editor version and installation status. Select a project or drop its folder onto the window. The scenes in the list are decorative illustrations. The example names and paths above are fictional.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+O | Browse for a project folder |
+| ↑ / ↓ | Change the selected project |
+| F5 | Refresh project status after closing Unity |
 
 ## First room in five minutes
 
 1. **Start from the same project revision.** Keep the original `.meta` files, packages and project settings. Use the exact same Unity patch on each computer. Development target is `6000.3.20f1`.
-2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project root and click **Встановити плагін**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone.
+2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project from the list or click **Обрати папку**, then click **Встановити плагін**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone.
 3. **Host.** Open one small saved scene. In **Tools → Unity Together**, enter a nickname, choose the LAN or VPN address your friend can reach, then click **Create Room → Скопіювати запрошення**. Send the full invite privately.
 4. **Guest.** Save your current scene. Paste the invite under **Запрошення** and press **Join Room**. A new local copy of the host scene opens under `Assets/TogetherSessions`.
 5. **Try it.** Create a cube. Have your friend move it while you adjust a light. Use **Заблокувати для інших** before editing an object someone else might touch. Save the host scene with Ctrl+S once you have reviewed the changes.
