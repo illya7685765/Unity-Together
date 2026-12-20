@@ -20,7 +20,7 @@ internal static class Files {
     internal static void Accept(Packet p){
         if(!Valid(p))throw new Exception("Invalid file");
         if(AssetDatabase.GUIDToAssetPath(p.meta)!="")throw new Exception("Цей GUID уже є в проєкті");
-        string dir="Assets/TogetherInbox";Directory.CreateDirectory(dir);
+        string dir="Assets/TogetherInbox";if(!AssetDatabase.IsValidFolder(dir))AssetDatabase.CreateFolder("Assets","TogetherInbox");
         string path=dir+"/"+p.asset;
         if(File.Exists(path)||File.Exists(path+".meta"))throw new Exception("Файл уже існує");
         var data=Convert.FromBase64String(p.data);

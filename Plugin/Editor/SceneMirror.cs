@@ -26,7 +26,7 @@ namespace TogetherStudio {
         }
         if(string.IsNullOrEmpty(guid))return null;
         var path=AssetDatabase.GUIDToAssetPath(guid);
-        if(string.IsNullOrEmpty(path))return null;
+        if(string.IsNullOrEmpty(path)||path.StartsWith("Resources/")||path.StartsWith("Library/"))return null;
         foreach(var o in AssetDatabase.LoadAllAssetsAtPath(path))
             if(o&&type.IsInstanceOfType(o)&&AssetDatabase.TryGetGUIDAndLocalFileIdentifier(o,out string _,out long f)&&f==file)return o;
         return null;

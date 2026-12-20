@@ -48,6 +48,12 @@ public sealed class TogetherWindow:EditorWindow {
     void Play(PlayModeStateChange s){if(s==PlayModeStateChange.ExitingEditMode)Stop();}
     void Tree(){if(room!=null)room.dirtyTree=true;}
     void Stop(){
+        if(room!=null&&!string.IsNullOrEmpty(room.script)){
+            try{
+                Directory.CreateDirectory("Library/TogetherDrafts");
+                File.WriteAllText("Library/TogetherDrafts/"+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+".cs.txt",room.script);
+            }catch(IOException ex){Debug.LogWarning(ex.Message);}
+        }
         room?.Dispose();room=null;share="";tab=0;SceneView.RepaintAll();Repaint();
     }
     void Tick(){
@@ -142,7 +148,7 @@ public sealed class TogetherWindow:EditorWindow {
         Section("Історія");
         r.autoSave=EditorGUILayout.ToggleLeft("Копіювати змінену сцену кожні 3 хв",r.autoSave);
         if(Button("Зберегти копію"))Run(()=>{r.Log(r.SaveCopy());ShowNotification(new GUIContent("Копію збережено"));});
-        if(Button("Відкрити історію")){Directory.CreateDirectory("Assets/TogetherSessions");EditorUtility.RevealInFinder(Path.GetFullPath("Assets/TogetherSessions"));}
+        if(Button("Відкрити історію")){if(!AssetDatabase.IsValidFolder("Assets/TogetherSessions"))AssetDatabase.CreateFolder("Assets","TogetherSessions");EditorUtility.RevealInFinder(Path.GetFullPath("Assets/TogetherSessions"));}
         Section("Локальний тест");
         if(r.host&&Button("Запросити команду в Play"))r.Submit(new Packet{type="play"});
         if(r.playRequest){
@@ -199,7 +205,7 @@ public sealed class TogetherWindow:EditorWindow {
             string path=EditorUtility.SaveFilePanel("Перевір код перед компіляцією","",Path.GetFileNameWithoutExtension(r.scriptName),"cs");
             if(path!="")File.WriteAllText(path,r.script);
         });
-        GUILayout.Label("Чернетка живе до виходу. Збереження в Assets може завершити сеанс через перекомпіляцію.",EditorStyles.wordWrappedLabel);
+        GUILayout.Label("При виході копія потрапить у Library/TogetherDrafts. Збереження в Assets може завершити сеанс через перекомпіляцію.",EditorStyles.wordWrappedLabel);
     }
     void Edit(string name,string text){
         room.script=text;room.scriptName=name;room.Submit(new Packet{type="pad",key="edit",asset=name,text=text});

@@ -65,7 +65,7 @@ internal sealed class Room : IDisposable {
     }
     public void Dispose(){net.Dispose();}
     internal string SaveCopy(){
-        Directory.CreateDirectory(Folder);
+        if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets","TogetherSessions");
         var path=Folder+"/Snapshot_"+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+"_"+Guid.NewGuid().ToString("N").Substring(0,6)+".unity";
         if(!EditorSceneManager.SaveScene(mirror.scene,path,true))throw new IOException("Не вдалося зберегти копію");
         lastSave=Now;changedSinceSave=false;return path;
@@ -105,7 +105,7 @@ internal sealed class Room : IDisposable {
     void Welcome(Packet p){
         var current=SceneManager.GetActiveScene();
         if(current.isDirty||SceneManager.sceneCount!=1)throw new Exception("Збережи відкриту сцену перед входом");
-        Directory.CreateDirectory(Folder);
+        if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets","TogetherSessions");
         var path=Folder+"/Guest_"+Guid.NewGuid().ToString("N")+".unity";
         File.WriteAllBytes(path,Convert.FromBase64String(p.data));
         AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
@@ -129,6 +129,7 @@ internal sealed class Room : IDisposable {
         switch(p.type){
             case "state":
                 if(p.nodes==null)return;
+                p.key=null;
                 var blocked=p.nodes.Where(n=>locks.TryGetValue(n.id,out var holder)&&holder!=p.who).ToArray();
                 if(blocked.Length>0){
                     var restore=blocked.Where(n=>protectedState.ContainsKey(n.id)).Select(n=>JsonUtility.FromJson<Node>(protectedState[n.id])).ToArray();
@@ -211,8 +212,9 @@ internal sealed class Room : IDisposable {
         lastScan=Now;
     }
     internal void Update(){
-        if(Ready&&(!mirror.scene.isLoaded||SceneManager.GetActiveScene()!=mirror.scene||SceneManager.sceneCount!=1))
+        if(Ready&&(!mirror.scene.IsValid()||!mirror.scene.isLoaded||SceneManager.GetActiveScene()!=mirror.scene||SceneManager.sceneCount!=1))
             throw new Exception("Сцену змінено. Сеанс завершено.");
+        if(Ready&&PrefabStageUtility.GetCurrentPrefabStage()!=null)throw new Exception("Закрий Prefab Mode і підключись знову.");
         if(Ready&&Now-lastScan>.11)Scan(Now-lastFull>Math.Max(3,mirror.objects.Count/500.0));
         for(int i=0;i<80&&net.Next(out var e);i++){
             var l=e.link;
