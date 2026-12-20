@@ -1,0 +1,12 @@
+{
+  "name": "com.illya.unity-together",
+  "displayName": "Unity Together",
+  "version": "0.1.0-preview.1",
+  "description": "Live co-editing for a single Unity scene on trusted private networks.",
+  "unity": "6000.3",
+  "dependencies": {
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0"
+  }
+}

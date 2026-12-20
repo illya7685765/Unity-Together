@@ -1,0 +1,6 @@
+{
+  "name": "UnityTogether.Editor",
+  "rootNamespace": "TogetherStudio",
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}
