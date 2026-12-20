@@ -1,0 +1,16 @@
+# Local Unity data and generated builds
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+UserSettings/
+Assets/TogetherSessions*
+Assets/TogetherInbox*
+.vs/
+*.user
+*.log
+*.pdb
+*.dll
+*.exe
+*.zip
+.env
