@@ -52,10 +52,15 @@ class Launcher:Form {
         accent=C(0x536349),accentDeep=C(0x3b4b33),tint=C(0xe5ebdd);
     static Font Face(int size,bool bold,bool mono){return new Font(mono?"Consolas":bold?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);}
     static void TextAt(Graphics g,string s,int x,int y,int w,int h,int size,Color col,bool bold=false,bool center=false,bool path=false,bool mono=false){
-        using(var f=Face(size,bold,mono)){
-            var flags=TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|
-                (center?TextFormatFlags.HorizontalCenter:TextFormatFlags.Left)|(path?TextFormatFlags.PathEllipsis:TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g,s??"",f,new Rectangle(x,y,w,h),col,flags);
+        using(var f=Face(size,bold,mono))
+        using(var format=new StringFormat(StringFormat.GenericTypographic))
+        using(var brush=new SolidBrush(col)){
+            format.FormatFlags=StringFormatFlags.NoWrap|StringFormatFlags.LineLimit;
+            format.Alignment=center?StringAlignment.Center:StringAlignment.Near;
+            format.LineAlignment=StringAlignment.Center;
+            format.Trimming=path?StringTrimming.EllipsisPath:StringTrimming.EllipsisCharacter;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(s??"",f,brush,new RectangleF(x,y,w,h),format);
         }
     }
     static Color Mix(Color a,Color b,float t){
