@@ -6,8 +6,13 @@
 | Windows launcher build, empty and populated previews, install into a scratch project, switch to Open Unity | Passed |
 | Windows TCP loopback with one host and two clients | Passed |
 | Room protocol, scene changes and file handling with editor test doubles | 21 checks passed in four runs with byte-identical CSV output |
-| Execute the scene test in Unity | Both disposable projects timed out during Unity Licensing Client initialization |
+| Execute the scene test in Unity | Passed in a disposable project on Windows |
+| Two real Unity editors on one Windows PC | Passed: both editors observed the other editor's scene edit over TCP loopback |
 | Two Unity editors on separate PCs, VPN latency, large scenes and sustained use | Unverified |
+
+## Live editor test
+
+On Unity `6000.3.20f1`, the packaged Windows launcher installed the plug-in in a clean test project. The scene check passed in the real editor. Two Unity Editor processes then used separate disposable project copies on one Windows PC. The host moved one cube, the guest moved another, and each receiving editor verified the new transform. The [live GIF](live-editor.gif) is a recording of those editor windows, not a rendered replay. The moves were scripted; separate-PC network behavior remains unverified.
 
 ## Reproduce
 
@@ -19,7 +24,7 @@ The [loopback harness](../Tests/Loopback) compiles the shipping `Wire`, `Room`, 
 
 The assertions exercise a rejected invite, the initial snapshot, presence, Unicode chat, object locking and rollback, two-way edits, cube creation, parenting, component fields, deletion, draft ownership, file approval and overwrite protection, a Play invitation, checkpoint scheduling and disconnect cleanup.
 
-The GIF is a **rendered replay of test data**. A scripted drag moves the blue cube from the host, then the guest lifts and stacks the orange cube. The sequence reverses to loop. At each step the test waits for the rooms to agree and records both sets of positions independently. The cursor indicates the scripted input. The renderer uses two camera angles and plays the 88 samples at 10 fps. This measures convergence only. Actual editor interaction, native serialization, asset imports, Play mode and latency between PCs still require manual testing.
+The GIF is a **rendered replay of test data**. A scripted drag moves the blue cube from the host, then the guest lifts and stacks the orange cube. The sequence reverses to loop. At each step the test waits for the rooms to agree and records both sets of positions independently. The cursor indicates the scripted input. The renderer uses two camera angles and plays the 88 samples at 10 fps. This measures convergence only. This replay does not itself verify actual editor interaction, native serialization, asset imports, Play mode or latency between PCs. See the separate live editor test above.
 
 From a checkout with the .NET 10 SDK, run the following in PowerShell to generate a new trace. No Unity installation is needed for this step.
 

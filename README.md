@@ -6,9 +6,9 @@
 
 ![Unity 6.3](https://img.shields.io/badge/Unity-6.3-212938) ![Alpha](https://img.shields.io/badge/status-alpha-59eac7) ![LAN and VPN](https://img.shields.io/badge/network-LAN%20%2F%20VPN-304762)
 
-![Host moves a blue cube and the guest stacks an orange cube on top. Both panels show the same coordinates.](docs/cubes.gif)
+![Two Unity editors showing live cube edits in both directions](docs/live-editor.gif)
 
-**TCP test replay** · Two room instances on one PC. Each panel uses independently sampled positions after synchronization. Unity APIs are simulated. [How this was tested](docs/Testing.md#room-test-and-gif)
+**Live editor recording** · Two real Unity 6.3 LTS editors on one Windows PC, connected over TCP loopback. The demonstration uses scripted cube moves in disposable project copies. [Verification and limitations](docs/Testing.md#live-editor-test)
 
 > [!IMPORTANT]
 > **Experimental editor tool.** Use a disposable copy or a clean Git branch. Every participant can edit or delete scene objects. Only join trusted people on a private LAN or encrypted VPN. The TCP connection itself is unencrypted. Never expose the port publicly.
