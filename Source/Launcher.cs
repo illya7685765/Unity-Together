@@ -178,7 +178,7 @@ class Launcher:Form {
         base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         g.Clear(bg);Logo(g,29,15);
         TextAt(g,"Unity Together",69,0,215,62,19,white,true);
-        TextAt(g,"v0.1.1",208,2,70,62,13,muted);
+        TextAt(g,"v0.2.0-preview.1",208,2,70,62,13,muted);
         using(var p=new Pen(line)){g.DrawLine(p,0,62,W,62);g.DrawLine(p,0,387,W,387);}
         TextAt(g,"Проєкти",28,79,131,38,24,white,true);
         if(projects.Count>0){

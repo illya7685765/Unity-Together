@@ -2,7 +2,7 @@
 
 **Build a Unity scene with friends in real time.** Host a room directly in the editor, share the invite, and see where everyone is working.
 
-[**Download Windows alpha**](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md) · [Українська інструкція](docs/UA.md)
+[**Download 0.2 Preview for Windows**](https://github.com/illya7685765/Unity-Together/releases/tag/v0.2.0-preview.1) · [0.1.1 archive](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md) · [Українська інструкція](docs/UA.md)
 
 ![Unity 6.3](https://img.shields.io/badge/Unity-6.3-212938) ![Alpha](https://img.shields.io/badge/status-alpha-59eac7) ![LAN and VPN](https://img.shields.io/badge/network-LAN%20%2F%20VPN-304762)
 
@@ -28,6 +28,15 @@
 | Ctrl+O | Browse for a project folder |
 | ↑ / ↓ | Change the selected project |
 | F5 | Refresh project status after closing Unity |
+
+## 0.2 preview
+
+Install **0.2.0 Preview 1** on both editors in spare project copies. The 0.1.1 download remains available separately. Both need the same Unity patch and project revision. 0.1 room invitations cannot join 0.2 rooms.
+
+- **Scene drafts:** a guest can stop sharing live edits and work in the guest scene copy. Submit tracked edits from **Чернетки**. The host sees one row per object, can preview current and proposed positions, and can accept or dismiss each row. A competing host edit requires an explicit choice. A checkpoint is saved before applying a row.
+- **First preview scope:** rename, move, rotate and scale existing objects; add a simple object at the root; or delete a leaf object. Component edits, reparenting, prefab creation and UI layout are not supported in drafts. Live editing retains its existing feature set.
+- **Connection recovery:** if a guest disconnects after joining, the plugin can reconnect and open a fresh host snapshot without restarting Unity. It saves a local copy of modified work and never automatically replays it. A draft interrupted before submission stays local until the guest chooses to rejoin; rejoining saves a copy and ends that draft.
+- **Join feedback:** malformed invitations and version mismatches get separate messages; when the host is unreachable, the editor points out what to check without claiming to know the network cause.
 
 ## First room in five minutes
 
@@ -67,7 +76,7 @@ The host runs the TCP listener and owns the canonical scene. On join it saves a 
 
 ### Current limits
 
-- One loaded scene, up to 32 MiB for the initial copy. The listener allows up to 32 connections including pending joins. Large scenes can stall the editor. No relay, public matchmaking or automatic reconnection.
+- One loaded scene, up to 32 MiB for the initial copy. The listener allows up to 32 connections including pending joins. Large scenes can stall the editor. No relay or public matchmaking. Automatic reconnection is available in the 0.2 preview.
 - Custom MonoBehaviour fields, terrain strokes, arbitrary components, animation, prefab asset changes and project settings do not stream live. New complex objects should use prefabs already available on every machine. Rejoin after a host-only change that requires a fresh scene copy.
 - Dependencies and custom import settings stay local. Distribute the same project assets before joining. A guest scene has a new file identity and may need lighting data or external references repaired.
 - No shared undo stack, source-control merge, concurrent character-level code merging or networked game simulation. Save drafts before recompiling. Changing scenes, entering Prefab Mode, closing the window or reloading scripts ends the session.

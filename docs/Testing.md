@@ -58,3 +58,19 @@ Look for `Together scene check passed`. The test opens an empty scene, creates a
 - Send a small PNG. Reject it first, accept it on a second send and check the GUID. Confirm existing files are preserved.
 - Transfer the code draft between writers. Export outside Assets and compare text.
 - Save on the host, disconnect, reopen the scene and compare with the checkpoint. Verify no private snapshots enter your game repository.
+
+
+## 0.2 preview: draft and reconnection checks
+
+Run the same loopback fixture to cover a private guest draft, three types of proposed changes, selective approval, conflict detection, explicit keep/replace decisions, and reconnect to a fresh host snapshot after a transport drop. The fixture uses real TCP connections and Unity API doubles. It does **not** verify the Unity editor GUI or networking across physical computers.
+
+**Verified on Windows:** 30 checks passed in the loopback fixture; the Windows launcher and transport check built and ran; the packaged launcher installed 0.2.0-preview.1 in a fresh project. Two actual Unity `6000.3.20f1` editors in batch mode on one PC also passed a scripted smoke test: a private draft did not leak, a conflicting move was not accepted silently, the host accepted a new object while retaining its own move, and the guest recreated its scene from the host after disconnecting. The interactive workflow was also checked on the same PC: create and join a room, start and submit a draft through the UI, keep the host's conflicting version, accept a new object, and verify the guest sees both results after rejoining. The multi-PC network path is not verified.
+
+### One-PC editor smoke test
+
+1. Start two Unity editors with separate disposable projects on the exact same 6000.3 patch. Install the 0.2 preview package in both; use `127.0.0.1`.
+2. On the guest open **Чернетки → Почати чернетку**. Move and rename a cube, add a different root cube, and delete a leaf. Verify the host has not changed.
+3. Move the first cube at the host. Submit the guest draft and verify the guest rejoins the current host scene. Use **Показати** on the host to see both positions. Accept the new cube, keep the host move, and reject the deletion.
+4. Disconnect the guest's TCP connection without closing either editor. Change a host object. The guest should display reconnection status, then open the latest scene with no extra cubes. Check for a saved local copy if the guest scene was dirty.
+
+External TCP/LAN/VPN across two PCs remains out of this test.

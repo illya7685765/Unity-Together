@@ -11,6 +11,7 @@ using UnityEngine.SceneManagement;
 namespace TogetherStudio {
 public sealed class TogetherWindow:EditorWindow {
     Room room;
+    DraftEdit preview;
     string nick,invite="",error="",message="",share="";
     int port=47831,ip,tab;
     string[] addresses;
@@ -54,7 +55,7 @@ public sealed class TogetherWindow:EditorWindow {
                 File.WriteAllText("Library/TogetherDrafts/"+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+".cs.txt",room.script);
             }catch(IOException ex){Debug.LogWarning(ex.Message);}
         }
-        room?.Dispose();room=null;share="";tab=0;SceneView.RepaintAll();Repaint();
+        room?.Dispose();room=null;preview=null;share="";tab=0;SceneView.RepaintAll();Repaint();
     }
     void Tick(){
         if(room==null)return;
@@ -71,7 +72,7 @@ public sealed class TogetherWindow:EditorWindow {
             if(host){
                 if(port<1||port>65535)throw new Exception("TCP 1–65535");
                 room.Start(IPAddress.Parse(addresses[ip]),port);
-                share="UT1|"+addresses[ip]+"|"+port+"|"+room.code;
+                share=Room.Protocol+"|"+addresses[ip]+"|"+port+"|"+room.code;
             } else room.Join(invite);
         }catch{Stop();throw;}
     }
@@ -86,16 +87,19 @@ public sealed class TogetherWindow:EditorWindow {
         EditorGUI.DrawRect(header,new Color(.065f,.087f,.135f));
         EditorGUI.DrawRect(new Rect(0,header.y,5,66),mint);
         GUI.Label(new Rect(17,header.y+8,280,30),"Unity Together",new GUIStyle(EditorStyles.boldLabel){fontSize=20,normal={textColor=Color.white}});
-        GUI.Label(new Rect(19,header.y+37,300,21),room==null?"SCENE COLLABORATION     /     0.1 ALPHA":room.status+"    /    "+room.people.Count+" онлайн",new GUIStyle(EditorStyles.miniBoldLabel){normal={textColor=mint}});
+        GUI.Label(new Rect(19,header.y+37,300,21),room==null?"SCENE COLLABORATION     /     0.2 ALPHA":room.status+"    /    "+room.people.Count+" онлайн",new GUIStyle(EditorStyles.miniBoldLabel){normal={textColor=mint}});
         scroll=EditorGUILayout.BeginScrollView(scroll);
         EditorGUILayout.BeginVertical(new GUIStyle{padding=new RectOffset(13,13,8,12)});
         if(error!="")EditorGUILayout.HelpBox(error,MessageType.Warning);
         if(room==null)Lobby();
         else{
             if(room.Ready){
-                int next=GUILayout.Toolbar(tab,new[]{"Сцена","Чат","Файли "+room.inbox.Count,"Код"},GUILayout.Height(26));
+                int next=GUILayout.Toolbar(tab,new[]{"Сцена","Чат","Файли "+room.inbox.Count,"Код","Чернетки"},GUILayout.Height(26));
                 if(next!=tab){tab=next;GUI.FocusControl(null);scroll=Vector2.zero;}
-                if(tab==0)ScenePanel();else if(tab==1)Chat();else if(tab==2)AssetsPanel();else Pad();
+                if(tab==0)ScenePanel();else if(tab==1)Chat();else if(tab==2)AssetsPanel();else if(tab==3)Pad();else DraftPanel();
+            }else if(room.CanReconnect){
+                EditorGUILayout.HelpBox("Живий обмін призупинено. Локальні зміни не буде надіслано; перед поверненням плагін збереже копію, якщо сцена змінена.",MessageType.Warning);
+                if(Button("Перепідключитися",true))Run(()=>room.Reconnect());
             }
             GUILayout.Space(12);
             if(Button("Вийти з кімнати"))Stop();
@@ -156,6 +160,48 @@ public sealed class TogetherWindow:EditorWindow {
             if(Button("Вийти та запустити Play")){Stop();EditorApplication.isPlaying=true;GUIUtility.ExitGUI();}
         }
     }
+    void DraftPanel(){
+        var r=room;
+        Section("Чернетки сцени");
+        if(!r.host){
+            if(!r.InDraft){
+                EditorGUILayout.HelpBox("Працюй у своїй копії, не змінюючи сцену хоста.",MessageType.Info);
+                if(Button("Почати чернетку",true))Run(()=>r.BeginDraft());
+                return;
+            }
+            EditorGUILayout.HelpBox("Доступні назви й трансформи наявних об’єктів, нові прості об’єкти в корені та видалення об’єктів без дітей. Зміни компонентів і переприв’язування не передаються.",MessageType.Info);
+            using(new EditorGUI.DisabledScope(r.AwaitingDraft)){
+                if(Button("Надіслати хосту",true))Run(()=>r.SubmitDraft());
+                if(Button("Повернутися до живої сцени"))Run(()=>r.Reconnect());
+            }
+            return;
+        }
+        if(r.proposals.Count==0){GUILayout.Label("Немає чернеток на розгляд.",EditorStyles.wordWrappedLabel);return;}
+        foreach(var proposal in r.proposals.ToArray()){
+            Section(proposal.name+" · "+proposal.edits.Count);
+            foreach(var edit in proposal.edits.ToArray()){
+                EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+                GUILayout.Label(edit.Kind+" · "+edit.Label,EditorStyles.boldLabel);
+                var blocked=r.DraftBlock(edit);
+                bool conflict=r.DraftConflict(edit);
+                if(blocked!=null)EditorGUILayout.HelpBox(blocked,MessageType.Warning);
+                else if(conflict)EditorGUILayout.HelpBox("Сцену змінено після початку чернетки.",MessageType.Warning);
+                EditorGUILayout.BeginHorizontal();
+                if(Button(preview==edit?"Сховати":"Показати")){
+                    preview=preview==edit?null:edit;SceneView.RepaintAll();
+                }
+                using(new EditorGUI.DisabledScope(blocked!=null)){
+                    if(Button(conflict?"Взяти версію гостя":"Прийняти",true))Run(()=>{
+                        r.ApplyDraft(proposal,edit,conflict);if(preview==edit)preview=null;
+                    });
+                }
+                if(Button(conflict?"Лишити свою":"Відхилити")){
+                    r.DismissDraft(proposal,edit);if(preview==edit)preview=null;SceneView.RepaintAll();
+                }
+                EditorGUILayout.EndHorizontal();EditorGUILayout.EndVertical();
+            }
+        }
+    }
     void Chat(){
         Section("Чат і події");
         chatScroll=EditorGUILayout.BeginScrollView(chatScroll,GUILayout.Height(Mathf.Max(140,position.height-270)));
@@ -211,13 +257,23 @@ public sealed class TogetherWindow:EditorWindow {
         room.script=text;room.scriptName=name;room.Submit(new Packet{type="pad",key="edit",asset=name,text=text});
     }
     void Overlay(SceneView v){
-        if(room==null||!room.Ready||!show)return;
+        if(room==null||!room.Ready)return;
         if(Event.current.type==EventType.MouseMove){
             var ray=HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
             room.point=Physics.Raycast(ray,out var hit)?hit.point:ray.GetPoint(v.cameraDistance);
             room.cursorAt=Room.Now;
         }
         if(Event.current.type!=EventType.Repaint)return;
+        if(preview!=null&&room.host&&tab==4){
+            var g=room.mirror.Get(preview.Id);
+            if(preview.before!=null&&g)DrawDraftMarker(g.transform.position,new Color(.98f,.37f,.36f),"Зараз: "+preview.Label);
+            if(preview.after!=null){
+                var parent=room.mirror.Get(preview.after.parent);
+                var proposed=parent?parent.transform.TransformPoint(preview.after.position):preview.after.position;
+                DrawDraftMarker(proposed,mint,"Чернетка: "+preview.Label);
+            }
+        }
+        if(!show)return;
         foreach(var p in room.people.Values){
             if(p.who==room.self)continue;
             var color=Color.HSVToRGB((p.who.GetHashCode()&255)/256f,.6f,1);
@@ -228,6 +284,13 @@ public sealed class TogetherWindow:EditorWindow {
                 var g=room.mirror.Get(p.selected);
                 if(g){var renderer=g.GetComponent<Renderer>();if(renderer)Handles.DrawWireCube(renderer.bounds.center,renderer.bounds.size);Handles.Label(g.transform.position,p.nick);}
             }
+        }
+    }
+    static void DrawDraftMarker(Vector3 at,Color color,string label){
+        using(new Handles.DrawingScope(color)){
+            float size=HandleUtility.GetHandleSize(at)*.24f;
+            Handles.DrawWireCube(at,Vector3.one*size);
+            Handles.Label(at+Vector3.up*size,label);
         }
     }
 }
