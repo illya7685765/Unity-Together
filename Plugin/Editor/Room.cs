@@ -13,13 +13,14 @@ namespace TogetherStudio {
     public string type,who,nick,text,key,data,meta,asset,selected;
     public string[] ids;
     public Node[] nodes;
+    public DraftEdit[] edits;
     public Vector3 eye,point;
     public Quaternion look;
     public bool cursor;
     public int revision;
 }
 internal sealed class Room : IDisposable {
-    internal readonly Wire net=new Wire();
+    internal Wire net=new Wire();
     internal readonly List<Wire.Link> guests=new List<Wire.Link>();
     internal readonly Dictionary<string,Packet> people=new Dictionary<string,Packet>();
     internal readonly Dictionary<string,string> locks=new Dictionary<string,string>();
@@ -36,10 +37,24 @@ internal sealed class Room : IDisposable {
     internal double cursorAt,lastScan,lastFull,lastPresence,lastSave;
     internal Action changed;
     Wire.Link server;
+    string address;
+    int port,retries;
+    double retryAt;
+    bool reconnecting,disconnected,awaitingDraft;
+    Dictionary<string,string> draftBaseline;
+    internal readonly List<DraftProposal> proposals=new List<DraftProposal>();
+    internal bool InDraft=>draftBaseline!=null;
+    internal bool AwaitingDraft=>awaitingDraft;
+    internal bool CanReconnect=>!host&&mirror!=null&&!reconnecting;
+    internal const string Protocol="UT2";
+    internal sealed class DraftProposal {
+        internal string name;
+        internal List<DraftEdit> edits;
+    }
     readonly Dictionary<string,string> protectedState=new Dictionary<string,string>();
     const string Folder="Assets/TogetherSessions";
     internal static double Now=>EditorApplication.timeSinceStartup;
-    internal bool Ready=>mirror!=null;
+    internal bool Ready=>mirror!=null&&!reconnecting&&!disconnected;
     internal static string Clean(string s,int n){
         s=(s??"").Replace("\r"," ").Replace("\n"," ").Trim();
         return s.Substring(0,Math.Min(n,s.Length));
@@ -59,9 +74,86 @@ internal sealed class Room : IDisposable {
         net.Listen(address,port);SaveCopy();status="Хост";Log("Кімната відкрита");
     }
     internal void Join(string invite){
-        var a=invite.Trim().Split('|');
-        if(a.Length!=4||a[0]!="UT1"||a[3].Length!=32)throw new Exception("Перевір запрошення");
-        code=a[3];status="Підключення…";net.Connect(IPAddress.Parse(a[1]).ToString(),int.Parse(a[2]));
+        var a=(invite??"").Trim().Split('|');
+        if(a.Length==4&&a[0]=="UT1")throw new Exception("Це запрошення 0.1. Встановіть однакову версію Unity Together.");
+        if(a.Length!=4||a[0]!=Protocol||!Guid.TryParseExact(a[3],"N",out _)||
+            !IPAddress.TryParse(a[1],out var ip)||!int.TryParse(a[2],out port)||port<1||port>65535)
+            throw new Exception("Некоректне запрошення. Скопіюй його в хоста ще раз.");
+        address=ip.ToString();code=a[3];status="Підключення…";net.Connect(address,port);
+    }
+    internal void Reconnect(){
+        if(!CanReconnect)return;
+        retries=3;
+        StartReconnect();
+    }
+    void StartReconnect(){
+        if(retries>0)retries--;
+        reconnecting=true;disconnected=false;awaitingDraft=false;
+        status="Перепідключення…";net.Dispose();net=new Wire();server=null;
+        net.Connect(address,port);changed?.Invoke();
+    }
+    void Lost(string message){
+        reconnecting=false;disconnected=true;awaitingDraft=false;
+        people.Clear();locks.Clear();pending.Clear();playRequest=false;
+        if(InDraft)retries=0;
+        retryAt=Now+2;
+        status="З’єднання втрачено";Log(message);
+    }
+    internal void BeginDraft(){
+        if(host||!Ready||InDraft)return;
+        Scan(true);
+        if(pending.Count!=0)throw new Exception("Зачекай, поки завершиться синхронізація, і спробуй ще раз.");
+        draftBaseline=new Dictionary<string,string>(mirror.cache);
+        status="Чернетка · лише локально";Log("Правки чернетки не передаються, доки ти її не надішлеш.");
+    }
+    internal void SubmitDraft(){
+        if(!Ready||!InDraft||awaitingDraft)return;
+        var edits=DraftEdit.Build(mirror,draftBaseline,out var skipped);
+        if(edits.Count==0)throw new Exception("Немає змін, які можна надіслати.");
+        if(edits.Count>200)throw new Exception("Чернетка завелика: надішли не більше 200 змін.");
+        var p=new Packet{type="draft",edits=edits.ToArray()};
+        var json=JsonUtility.ToJson(p);
+        if(json.Length>500000||edits.Any(e=>!DraftEdit.Valid(e)))throw new Exception("Чернетка містить завеликі або непідтримувані об’єкти.");
+        Send(server,p);awaitingDraft=true;
+        if(skipped>0)Log("Пропущено непідтримувані зміни: "+skipped);
+        Log("Чернетку надіслано. Чекаємо підтвердження хоста.");
+    }
+    internal string DraftBlock(DraftEdit e){
+        var current=DraftEdit.Read(mirror.cache.TryGetValue(e.Id,out var json)?json:null);
+        if(locks.ContainsKey(e.Id))return "Об’єкт заблоковано.";
+        if(e.before==null&&current!=null)return "Такий об’єкт уже є у сцені.";
+        if(e.before!=null&&current==null)return "Об’єкт уже видалено.";
+        if(e.after==null&&!DraftEdit.Leaf(mirror,e.Id))return "Залишилися дочірні об’єкти.";
+        if(e.before!=null&&current!=null&&(current.parent??"")!=(e.before.parent??""))return "Батьківський об’єкт змінився.";
+        return null;
+    }
+    internal bool DraftConflict(DraftEdit e){
+        if(e.before==null||!mirror.cache.TryGetValue(e.Id,out var json))return false;
+        var current=DraftEdit.Read(json);
+        return e.after==null?!DraftEdit.SameObject(current,e.before):!DraftEdit.SameFields(current,e.before);
+    }
+    internal void ApplyDraft(DraftProposal proposal,DraftEdit edit,bool replace){
+        if(!host||!proposals.Contains(proposal)||!proposal.edits.Contains(edit))return;
+        Scan(true);
+        var blocked=DraftBlock(edit);
+        if(blocked!=null)throw new Exception(blocked);
+        if(!replace&&DraftConflict(edit))throw new Exception("Хост змінив цей об’єкт. Вибери, яку версію лишити.");
+        Node n;
+        if(edit.after==null)n=new Node{id=edit.Id,deleted=true};
+        else if(edit.before==null){
+            n=DraftEdit.Copy(edit.after);n.index=mirror.scene.GetRootGameObjects().Length;
+        }else{
+            n=DraftEdit.Read(mirror.cache[edit.Id]);
+            n.label=edit.after.label;n.position=edit.after.position;n.rotation=edit.after.rotation;n.scale=edit.after.scale;
+        }
+        SaveCopy(); // Recovery point, including before any destructive approval.
+        var state=new Packet{type="state",nodes=new[]{n}};
+        Receive(state);Route(null,state);
+        DismissDraft(proposal,edit);
+        Log("Прийнято: "+edit.Label);
+    }
+    internal void DismissDraft(DraftProposal proposal,DraftEdit edit){
+        proposal.edits.Remove(edit);if(proposal.edits.Count==0)proposals.Remove(proposal);changed?.Invoke();
     }
     public void Dispose(){net.Dispose();}
     internal string SaveCopy(){
@@ -79,6 +171,7 @@ internal sealed class Room : IDisposable {
         if(!Ready)return;
         if(host)Route(null,p);
         else{
+            if(InDraft&&p.type!="presence"&&p.type!="chat")return;
             if(p.type=="state"){
                 p.revision=++sent;
                 foreach(var n in p.nodes)pending[n.id]=sent;
@@ -87,7 +180,11 @@ internal sealed class Room : IDisposable {
         }
     }
     void Admit(Wire.Link l,Packet hello){
-        if(hello.type!="hello"||hello.key!=code||hello.text!=Application.unityVersion){Log("Відмовлено у вході. Перевір запрошення й версію Unity.");l.Close();return;}
+        if(hello.type!="hello"||hello.key!=code){l.Close();return;}
+        if(hello.text!=Application.unityVersion||hello.revision!=2){
+            Send(l,new Packet{type="reject",text="Хост: Unity "+Application.unityVersion+
+                ", Unity Together 0.2. Потрібні однакові версії."});return;
+        }
         Scan(true);
         var path=SaveCopy();
         var bytes=File.ReadAllBytes(path);
@@ -104,14 +201,21 @@ internal sealed class Room : IDisposable {
     }
     void Welcome(Packet p){
         var current=SceneManager.GetActiveScene();
-        if(current.isDirty||SceneManager.sceneCount!=1)throw new Exception("Збережи відкриту сцену перед входом");
+        if(SceneManager.sceneCount!=1)throw new Exception("Залиш відкритою одну сцену.");
+        if(reconnecting){
+            if(mirror==null||current!=mirror.scene)throw new Exception("Відкрий попередню копію сцени, щоб відновити сеанс.");
+            if(current.isDirty||InDraft){var saved=SaveCopy();Log("Попередня локальна копія: "+saved);}
+        }else if(current.isDirty)throw new Exception("Збережи відкриту сцену перед входом");
         if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets","TogetherSessions");
         var path=Folder+"/Guest_"+Guid.NewGuid().ToString("N")+".unity";
         File.WriteAllBytes(path,Convert.FromBase64String(p.data));
         AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
         var s=EditorSceneManager.OpenScene(path,OpenSceneMode.Single);
         mirror=new SceneMirror(s);mirror.Map(p.ids);
-        self=p.who;status="У кімнаті";lastSave=Now;server.ready=true;
+        self=p.who;status=reconnecting?"З’єднання відновлено":"У кімнаті";lastSave=Now;server.ready=true;
+        reconnecting=false;disconnected=false;retries=3;draftBaseline=null;awaitingDraft=false;
+        pending.Clear();people.Clear();locks.Clear();inbox.Clear();playRequest=false;writer="";sent=0;
+        lastScan=lastFull=lastPresence=0;dirtyTree=true;
         Log("Відкрито копію сцени "+p.text);
     }
     void Notice(string text){
@@ -151,6 +255,15 @@ internal sealed class Room : IDisposable {
             case "unlock":
                 if(!locks.TryGetValue(p.selected,out var owner)||owner!=p.who)return;
                 protectedState.Remove(p.selected);break;
+            case "draft":
+                if(from==null)return;
+                if(p.edits==null||p.edits.Length==0||p.edits.Length>200||proposals.Count>=8
+                    ||p.edits.Any(e=>!DraftEdit.Valid(e))||p.edits.Select(e=>e.Id).Distinct().Count()!=p.edits.Length){
+                    Send(from,new Packet{type="draft-error",text="Не вдалося прийняти чернетку. Зачекай, поки хост розгляне інші."});return;
+                }
+                proposals.Add(new DraftProposal{name=from.name,edits=p.edits.ToList()});
+                Send(from,new Packet{type="draft-ok"});
+                Log(from.name+" надіслав чернетку: "+p.edits.Length+" змін");return;
             case "presence":break;
             case "chat":p.text=Clean(p.text,500);break;
             case "file":if(!Files.Valid(p))return;break;
@@ -173,7 +286,14 @@ internal sealed class Room : IDisposable {
     }
     void Receive(Packet p){
         switch(p.type){
+            case "draft-ok":
+                if(!host&&InDraft&&awaitingDraft){awaitingDraft=false;Log("Хост отримав чернетку.");Reconnect();}
+                break;
+            case "draft-error":
+                if(!host&&InDraft){awaitingDraft=false;Log(p.text);}
+                break;
             case "state":
+                if(!host&&InDraft)break;
                 changedSinceSave=true;
                 if(!host){
                     var apply=new List<Node>();
@@ -215,18 +335,23 @@ internal sealed class Room : IDisposable {
         if(Ready&&(!mirror.scene.IsValid()||!mirror.scene.isLoaded||SceneManager.GetActiveScene()!=mirror.scene||SceneManager.sceneCount!=1))
             throw new Exception("Сцену змінено. Сеанс завершено.");
         if(Ready&&PrefabStageUtility.GetCurrentPrefabStage()!=null)throw new Exception("Закрий Prefab Mode і підключись знову.");
-        if(Ready&&Now-lastScan>.11)Scan(Now-lastFull>Math.Max(3,mirror.objects.Count/500.0));
+        if(disconnected&&retries>0&&Now>=retryAt)StartReconnect();
+        if(Ready&&!InDraft&&Now-lastScan>.11)Scan(Now-lastFull>Math.Max(3,mirror.objects.Count/500.0));
         for(int i=0;i<80&&net.Next(out var e);i++){
             var l=e.link;
             if(e.error!=null){
-                if(!host||l==null)throw new Exception(e.error);
+                if(!host){
+                    if(mirror==null)throw new Exception("Не вдалося зв’язатися з хостом. Перевір кімнату, мережу або запрошення. "+e.error);
+                    Lost(e.error);return;
+                }
+                if(l==null)throw new Exception(e.error);
                 if(guests.Remove(l)){
                     Drop(l.id);Broadcast(new Packet{type="leave",who=l.id});Notice(l.name+" вийшов");
                 }
                 continue;
             }
             if(e.json==null){
-                if(!host){server=l;Send(l,new Packet{type="hello",key=code,nick=nick,text=Application.unityVersion});}
+                if(!host){server=l;Send(l,new Packet{type="hello",key=code,nick=nick,text=Application.unityVersion,revision=2});}
                 continue;
             }
             var packet=JsonUtility.FromJson<Packet>(e.json);
@@ -234,8 +359,19 @@ internal sealed class Room : IDisposable {
                 if(!l.ready)Admit(l,packet);
                 else if(guests.Contains(l))Route(l,packet);
             }
-            else if(!Ready){if(packet.type!="welcome")throw new Exception("Invalid room");Welcome(packet);}
-            else if(packet.type!="presence"||packet.who!=self)Receive(packet);
+            else if(!Ready){
+                if(packet.type=="reject"){
+                    l.Close();
+                    if(mirror==null)throw new Exception(packet.text);
+                    retries=0;Lost(packet.text);return;
+                }
+                if(packet.type!="welcome")throw new Exception("Некоректна відповідь кімнати");
+                try{Welcome(packet);}
+                catch(Exception ex) when(reconnecting){l.Close();retries=0;Lost(ex.Message);return;}
+            }else if(packet.type!="presence"||packet.who!=self){
+                Receive(packet);
+                if(reconnecting)return; // Remaining events belong to the discarded connection.
+            }
         }
         if(!Ready)return;
         if(Now-lastPresence>.24){

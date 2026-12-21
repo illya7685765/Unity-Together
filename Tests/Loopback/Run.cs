@@ -85,11 +85,11 @@ internal static class Run {
         probe.Start();int port=((IPEndPoint)probe.LocalEndpoint).Port;probe.Stop();
         using var h=new Room("A");host=h;h.Start(IPAddress.Loopback,port);
         blue=h.mirror.Id(b);orange=h.mirror.Id(o);
-        string prefix="UT1|127.0.0.1|"+port+"|";
+        string prefix=Room.Protocol+"|127.0.0.1|"+port+"|";
         using(var bad=new Room("Invalid")){
-            guest=bad;bad.Join(prefix+new string('x',32));bool rejected=false;
+            guest=bad;bad.Join(prefix+new string('f',32));bool rejected=false;
             try{Until(()=>bad.Ready,"bad invite");}
-            catch(Exception e)when(e.Message=="Connection closed"||e.Message.Contains("reset")||e.Message.Contains("примусово")){rejected=true;}
+            catch(Exception e)when(e.Message.Contains("Connection closed")||e.Message.Contains("reset")||e.Message.Contains("примусово")){rejected=true;}
             Assert(rejected&&!bad.Ready&&h.guests.Count==0,"wrong invite rejected");
         }
         using var g=new Room("B");guest=g;g.Join(prefix+h.code);
@@ -148,10 +148,51 @@ internal static class Run {
         var count=Directory.GetFiles("Assets/TogetherSessions","Snapshot*").Length;
         EditorApplication.timeSinceStartup+=181;Step();
         Assert(Directory.GetFiles("Assets/TogetherSessions","Snapshot*").Length>count,"checkpoint timer");
-        g.Submit(new Packet{type="lock",selected=orange});
-        Until(()=>h.locks.ContainsKey(orange),"guest lock");
+        SceneManager.active=remote;g.BeginDraft();
+        Assert(g.InDraft,"guest starts a local-only draft");
+        var oldBlue=At(h,blue);
+        g.mirror.Get(blue).transform.localPosition=new Vector3(10,2,3);
+        UnityEngine.Object.DestroyImmediate(g.mirror.Get(orange));
+        var draftCube=Cube("Draft Wall",8);
+        Step();Step();
+        Assert(At(h,blue).Equals(oldBlue)&&h.mirror.Get(orange)!=null&&
+            h.mirror.objects.Values.All(x=>x.name!="Draft Wall"),"draft edits, creation and deletion stay local");
+        SceneManager.active=local;b.transform.localPosition=new Vector3(12,0,0);Step();
+        Assert(At(g,blue).x==10,"remote state does not overwrite draft");
+        SceneManager.active=remote;g.SubmitDraft();
+        Until(()=>h.proposals.Count==1&&g.Ready&&!g.InDraft,"submit and return to host snapshot");
+        var proposal=h.proposals.Single();
+        Assert(proposal.edits.Count==3&&At(g,blue).x==12&&g.mirror.Get(orange)!=null,
+            "three proposed edits; guest received a fresh scene");
+        var move=proposal.edits.Single(x=>x.Id==blue);
+        var deletion=proposal.edits.Single(x=>x.Id==orange);
+        var addition=proposal.edits.Single(x=>x.before==null);
+        Assert(h.DraftConflict(move),"host edit is detected as conflict");
+        SceneManager.active=local;
+        bool needsChoice=false;
+        try{h.ApplyDraft(proposal,move,false);}catch(Exception){needsChoice=true;}
+        Assert(needsChoice&&At(h,blue).x==12,"conflict cannot overwrite silently");
+        h.ApplyDraft(proposal,addition,false);
+        Until(()=>g.mirror.Get(addition.Id)!=null,"approved cube replicated");
+        Assert(g.mirror.Get(addition.Id).GetComponent<MeshFilter>().sharedMesh!=null&&h.mirror.Get(orange)!=null,
+            "selective acceptance imports draft cube but not deletion");
+        SceneManager.active=local;h.ApplyDraft(proposal,move,true);
+        Until(()=>At(g,blue).x==10,"explicit conflict decision replicated");
+        SceneManager.active=local;h.ApplyDraft(proposal,deletion,false);
+        Until(()=>g.mirror.Get(orange)==null&&h.proposals.Count==0,"explicit deletion");
+        Assert(h.mirror.Get(orange)==null,"approved deletion resolves proposal");
+        var firstGuestId=g.self;
+        g.net.Dispose();
+        Until(()=>!g.Ready&&h.guests.Count==0,"transport closed");
+        SceneManager.active=local;b.transform.localPosition=new Vector3(15,0,0);
+        Step();EditorApplication.timeSinceStartup+=2.1;Step();
+        Until(()=>g.Ready&&g.self!=firstGuestId&&At(g,blue).x==15,"automatic rejoin from host snapshot");
+        Assert(g.mirror.Get(addition.Id)!=null&&g.mirror.Get(orange)==null&&h.guests.Count==1,
+            "reconnect keeps approved objects, misses no host edit and creates no duplicate peers");
+        g.Submit(new Packet{type="lock",selected=blue});
+        Until(()=>h.locks.ContainsKey(blue),"guest lock");
         guest=null;g.Dispose();Until(()=>h.guests.Count==0,"disconnect");
-        Assert(!h.locks.ContainsKey(orange)&&h.people.Count==1,"disconnect releases lock and presence");
+        Assert(!h.locks.ContainsKey(blue)&&h.people.Count==1,"disconnect releases lock and presence");
     }
     static void Main(string[] args){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
