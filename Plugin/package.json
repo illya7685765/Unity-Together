@@ -1,7 +1,7 @@
 {
   "name": "com.illya.unity-together",
   "displayName": "Unity Together",
-  "version": "0.2.0-preview.1",
+  "version": "0.2.1",
   "description": "Live co-editing for a single Unity scene on trusted private networks.",
   "unity": "6000.3",
   "dependencies": {

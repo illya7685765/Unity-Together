@@ -13,7 +13,7 @@ namespace TogetherStudio {
     internal Node after {get=>hasAfter?result:null;set{hasAfter=value!=null;result=value;}}
     internal string Id=>after?.id??before?.id;
     internal string Label=>after?.label??before?.label??"";
-    internal string Kind=>before==null?"Додано":after==null?"Видалено":"Змінено";
+    internal string Kind=>before==null?"Added":after==null?"Deleted":"Changed";
 
     // Existing objects only carry name and local transforms in a draft.
     internal static bool SameFields(Node a,Node b)=>a!=null&&b!=null&&a.label==b.label
