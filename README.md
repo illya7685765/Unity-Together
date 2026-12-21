@@ -2,9 +2,9 @@
 
 **Build a Unity scene with friends in real time.** Host a room directly in the editor, share the invite, and see where everyone is working.
 
-[**Download 0.2 Preview for Windows**](https://github.com/illya7685765/Unity-Together/releases/tag/v0.2.0-preview.1) · [0.1.1 archive](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md) · [Українська інструкція](docs/UA.md)
+[**Download for Windows · 0.2.0**](https://github.com/illya7685765/Unity-Together/releases/download/v0.2.0-preview.1/UnityTogether-0.2.0-preview.1-Windows.zip) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/latest) · [0.1.1 archive](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md) · [Українська інструкція](docs/UA.md)
 
-![Unity 6.3](https://img.shields.io/badge/Unity-6.3-212938) ![Alpha](https://img.shields.io/badge/status-alpha-59eac7) ![LAN and VPN](https://img.shields.io/badge/network-LAN%20%2F%20VPN-304762)
+**Windows launcher · Unity 6.3 LTS · Trusted LAN or VPN**
 
 ![Two Unity editors showing live cube edits in both directions](docs/live-editor.gif)
 
@@ -21,7 +21,7 @@
 
 ![Unity Together 0.1.1 project picker with example projects](docs/setup.png)
 
-**Windows launcher 0.1.1** finds local projects and shows the editor version and installation status. Select a project or drop its folder onto the window. The scenes in the list are decorative illustrations. The example names and paths above are fictional.
+**Windows launcher** finds local projects and shows the editor version and installation status. Select a project or drop its folder onto the window. The screenshot above is from 0.1.1; the example scenes are illustrations. The example names and paths above are fictional.
 
 | Shortcut | Action |
 | --- | --- |
@@ -29,19 +29,19 @@
 | ↑ / ↓ | Change the selected project |
 | F5 | Refresh project status after closing Unity |
 
-## 0.2 preview
+## What's new in 0.2.0
 
-Install **0.2.0 Preview 1** on both editors in spare project copies. The 0.1.1 download remains available separately. Both need the same Unity patch and project revision. 0.1 room invitations cannot join 0.2 rooms.
+Install **0.2.0** on both editors in spare project copies. The 0.1.1 download remains available separately. Both need the same Unity patch and project revision. 0.1 room invitations cannot join 0.2 rooms.
 
 - **Scene drafts:** a guest can stop sharing live edits and work in the guest scene copy. Submit tracked edits from **Чернетки**. The host sees one row per object, can preview current and proposed positions, and can accept or dismiss each row. A competing host edit requires an explicit choice. A checkpoint is saved before applying a row.
-- **First preview scope:** rename, move, rotate and scale existing objects; add a simple object at the root; or delete a leaf object. Component edits, reparenting, prefab creation and UI layout are not supported in drafts. Live editing retains its existing feature set.
+- **Supported draft changes:** rename, move, rotate and scale existing objects; add a simple object at the root; or delete a leaf object. Component edits, reparenting, prefab creation and UI layout are not supported in drafts. Live editing retains its existing feature set.
 - **Connection recovery:** if a guest disconnects after joining, the plugin can reconnect and open a fresh host snapshot without restarting Unity. It saves a local copy of modified work and never automatically replays it. A draft interrupted before submission stays local until the guest chooses to rejoin; rejoining saves a copy and ends that draft.
 - **Join feedback:** malformed invitations and version mismatches get separate messages; when the host is unreachable, the editor points out what to check without claiming to know the network cause.
 
 ## First room in five minutes
 
 1. **Start from the same project revision.** Keep the original `.meta` files, packages and project settings. Use the exact same Unity patch on each computer. Development target is `6000.3.20f1`.
-2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project from the list or click **Обрати папку**, then click **Встановити плагін**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone.
+2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project from the list or click **Обрати папку**, then click **Встановити плагін**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone. When updating an existing embedded install, close Unity and move the old package folder outside the project before running the new installer.
 3. **Host.** Open one small saved scene. In **Tools → Unity Together**, enter a nickname, choose the LAN or VPN address your friend can reach, then click **Create Room → Скопіювати запрошення**. Send the full invite privately.
 4. **Guest.** Save your current scene. Paste the invite under **Запрошення** and press **Join Room**. A new local copy of the host scene opens under `Assets/TogetherSessions`.
 5. **Try it.** Create a cube. Have your friend move it while you adjust a light. Use **Заблокувати для інших** before editing an object someone else might touch. Save the host scene with Ctrl+S once you have reviewed the changes.
@@ -60,7 +60,7 @@ Alternatively download the source and select `Plugin/package.json` using **Insta
 
 ## What travels over the connection
 
-| Area | Included in this alpha |
+| Area | Included in 0.2 |
 | --- | --- |
 | Scene | Full scene copy on join, then object creation, removal, parenting, sibling order, name, layer, active state and local transforms |
 | Inspector | Selected fields of RectTransform, MeshFilter, MeshRenderer, Box/Sphere/Capsule Collider, Rigidbody, Light and Camera |
@@ -76,7 +76,7 @@ The host runs the TCP listener and owns the canonical scene. On join it saves a 
 
 ### Current limits
 
-- One loaded scene, up to 32 MiB for the initial copy. The listener allows up to 32 connections including pending joins. Large scenes can stall the editor. No relay or public matchmaking. Automatic reconnection is available in the 0.2 preview.
+- One loaded scene, up to 32 MiB for the initial copy. The listener allows up to 32 connections including pending joins. Large scenes can stall the editor. No relay or public matchmaking. Automatic reconnection is available in 0.2.
 - Custom MonoBehaviour fields, terrain strokes, arbitrary components, animation, prefab asset changes and project settings do not stream live. New complex objects should use prefabs already available on every machine. Rejoin after a host-only change that requires a fresh scene copy.
 - Dependencies and custom import settings stay local. Distribute the same project assets before joining. A guest scene has a new file identity and may need lighting data or external references repaired.
 - No shared undo stack, source-control merge, concurrent character-level code merging or networked game simulation. Save drafts before recompiling. Changing scenes, entering Prefab Mode, closing the window or reloading scripts ends the session.
