@@ -64,6 +64,8 @@ Look for `Together scene check passed`. The test opens an empty scene, creates a
 
 Run the same loopback fixture to cover a private guest draft, three types of proposed changes, selective approval, conflict detection, explicit keep/replace decisions, and reconnect to a fresh host snapshot after a transport drop. The fixture uses real TCP connections and Unity API doubles. It does **not** verify the Unity editor GUI or networking across physical computers.
 
+**Verified on Windows:** 30 checks passed in the loopback fixture; the Windows launcher and transport check built and ran; the packaged launcher installed 0.2.0-preview.1 in a fresh project. Two actual Unity `6000.3.20f1` editors in batch mode on one PC also passed a scripted smoke test: a private draft did not leak, a conflicting move was not accepted silently, the host accepted a new object while retaining its own move, and the guest recreated its scene from the host after disconnecting. The interactive UI and multi-PC network path have not been exercised.
+
 ### One-PC editor smoke test
 
 1. Start two Unity editors with separate disposable projects on the exact same 6000.3 patch. Install the 0.2 preview package in both; use `127.0.0.1`.
