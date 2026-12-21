@@ -17,11 +17,63 @@ public sealed class TogetherWindow:EditorWindow {
     string[] addresses;
     Vector2 scroll,chatScroll,padScroll;
     bool show=true;
-    readonly Color mint=new Color(.26f,.93f,.78f);
+    static readonly Color shell=Rgb(0x252823),surface=Rgb(0x30342d),rule=Rgb(0x484f42),
+        textColor=Rgb(0xeeeee4),subtle=Rgb(0xb9c0b2),accent=Rgb(0x596c4f),mark=Rgb(0xb0be9f);
+    static Color Rgb(int hex)=>new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
+    readonly System.Collections.Generic.List<Texture2D> surfaces=new System.Collections.Generic.List<Texture2D>();
+    GUIStyle primary,secondary,tabStyle,field,popup,codeField,notice,warning,section,label,detail,row,title;
+    Texture2D Fill(Color fill,Color border){
+        var t=new Texture2D(3,3,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave,filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+        for(int y=0;y<3;y++)for(int x=0;x<3;x++)t.SetPixel(x,y,x==1&&y==1?fill:border);
+        t.Apply(false,true);surfaces.Add(t);return t;
+    }
+    void Paint(GUIStyleState state,Color fill,Color border,Color ink){
+        state.background=Fill(fill,border);state.textColor=ink;
+    }
+    GUIStyle Control(GUIStyle template,Color fill,Color hover,Color pressed,Color edge){
+        var style=new GUIStyle(template){
+            border=new RectOffset(1,1,1,1),padding=new RectOffset(10,10,0,0),
+            margin=new RectOffset(0,0,2,2),fontSize=12,alignment=TextAnchor.MiddleCenter
+        };
+        Paint(style.normal,fill,edge,textColor);
+        Paint(style.hover,hover,edge,textColor);
+        Paint(style.active,pressed,edge,textColor);
+        Paint(style.focused,fill,mark,textColor);
+        Paint(style.onNormal,pressed,mark,textColor);
+        Paint(style.onHover,hover,mark,textColor);
+        Paint(style.onActive,pressed,mark,textColor);
+        Paint(style.onFocused,pressed,mark,textColor);
+        return style;
+    }
+    GUIStyle Ink(GUIStyle basis,int size,Color ink){
+        var result=new GUIStyle(basis){fontSize=size,normal={textColor=ink}};
+        return result;
+    }
+    void Styles(){
+        if(primary!=null)return;
+        primary=Control(GUI.skin.button,accent,Rgb(0x657958),Rgb(0x4a5a41),accent);
+        secondary=Control(GUI.skin.button,surface,Rgb(0x3c4338),Rgb(0x282d26),rule);
+        tabStyle=Control(GUI.skin.button,shell,surface,accent,rule);
+        tabStyle.padding=new RectOffset(4,4,0,0);
+        tabStyle.margin=new RectOffset(0,0,0,0);
+        field=Control(EditorStyles.textField,Rgb(0x242721),Rgb(0x2b2f28),shell,rule);
+        field.alignment=TextAnchor.MiddleLeft;field.padding=new RectOffset(7,7,2,2);
+        field.margin=new RectOffset(0,0,3,3);
+        popup=new GUIStyle(field){padding=new RectOffset(7,24,2,2)};
+        codeField=new GUIStyle(field){alignment=TextAnchor.UpperLeft,padding=new RectOffset(9,9,7,7),wordWrap=true};
+        title=Ink(EditorStyles.boldLabel,25,textColor);
+        section=Ink(EditorStyles.boldLabel,14,textColor);
+        label=Ink(EditorStyles.label,12,textColor);
+        detail=Ink(EditorStyles.miniLabel,11,subtle);
+        row=new GUIStyle{padding=new RectOffset(0,0,5,5),margin=new RectOffset(0,0,2,2)};
+        notice=Ink(EditorStyles.wordWrappedLabel,12,subtle);notice.padding=new RectOffset(10,10,7,7);
+        notice.border=new RectOffset(1,1,1,1);Paint(notice.normal,surface,rule,subtle);
+        warning=new GUIStyle(notice);Paint(warning.normal,Rgb(0x383b2d),Rgb(0x6c755a),textColor);
+    }
     [MenuItem("Tools/Unity Together")]
     public static void Open(){
         var w=GetWindow<TogetherWindow>("Together");
-        w.minSize=new Vector2(330,400);w.Show();
+        w.minSize=new Vector2(400,430);w.Show();
     }
     void OnEnable(){
         nick=EditorPrefs.GetString("Together.Nick","Builder");
@@ -45,6 +97,7 @@ public sealed class TogetherWindow:EditorWindow {
     void OnDisable(){
         EditorApplication.update-=Tick;EditorApplication.hierarchyChanged-=Tree;
         EditorApplication.playModeStateChanged-=Play;SceneView.duringSceneGui-=Overlay;Stop();
+        foreach(var t in surfaces)if(t)DestroyImmediate(t);surfaces.Clear();primary=null;
     }
     void Play(PlayModeStateChange s){if(s==PlayModeStateChange.ExitingEditMode)Stop();}
     void Tree(){if(room!=null)room.dirtyTree=true;}
@@ -64,7 +117,7 @@ public sealed class TogetherWindow:EditorWindow {
     }
     void Connect(bool host){
         if(EditorApplication.isPlayingOrWillChangePlaymode||SceneManager.sceneCount!=1||PrefabStageUtility.GetCurrentPrefabStage()!=null)
-            throw new Exception("Відкрий одну сцену в Edit Mode");
+            throw new Exception("Open one scene in Edit mode.");
         if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()||SceneManager.GetActiveScene().isDirty)return;
         error="";EditorPrefs.SetString("Together.Nick",nick);
         try{
@@ -77,125 +130,147 @@ public sealed class TogetherWindow:EditorWindow {
         }catch{Stop();throw;}
     }
     void Run(Action op){try{error="";op();}catch(Exception e){error=e.Message;}}
-    static void Section(string s){GUILayout.Space(12);GUILayout.Label(s,EditorStyles.boldLabel);GUILayout.Space(3);}
+    void Section(string s){
+        GUILayout.Space(14);
+        EditorGUI.DrawRect(GUILayoutUtility.GetRect(0,1,GUILayout.ExpandWidth(true)),rule);
+        GUILayout.Space(7);GUILayout.Label(s,section);GUILayout.Space(5);
+    }
+    void Notice(string message,MessageType tone){
+        GUILayout.Label(message,tone==MessageType.Warning?warning:notice,GUILayout.ExpandWidth(true));
+    }
     bool Button(string s,bool main=false){
-        var old=GUI.backgroundColor;if(main)GUI.backgroundColor=mint;
-        bool pressed=GUILayout.Button(s,GUILayout.Height(main?32:25));GUI.backgroundColor=old;return pressed;
+        return GUILayout.Button(s,main?primary:secondary,GUILayout.Height(main?34:29));
+    }
+    string Field(string caption,string value){
+        EditorGUILayout.BeginHorizontal();GUILayout.Label(caption,label,GUILayout.Width(112));
+        var next=EditorGUILayout.TextField(value,field,GUILayout.Height(25));
+        EditorGUILayout.EndHorizontal();return next;
     }
     void OnGUI(){
-        var header=GUILayoutUtility.GetRect(0,66,GUILayout.ExpandWidth(true));
-        EditorGUI.DrawRect(header,new Color(.065f,.087f,.135f));
-        EditorGUI.DrawRect(new Rect(0,header.y,5,66),mint);
-        GUI.Label(new Rect(17,header.y+8,280,30),"Unity Together",new GUIStyle(EditorStyles.boldLabel){fontSize=20,normal={textColor=Color.white}});
-        GUI.Label(new Rect(19,header.y+37,300,21),room==null?"SCENE COLLABORATION     /     0.2 ALPHA":room.status+"    /    "+room.people.Count+" онлайн",new GUIStyle(EditorStyles.miniBoldLabel){normal={textColor=mint}});
+        Styles();
+        EditorGUI.DrawRect(new Rect(0,0,position.width,position.height),shell);
+        var header=GUILayoutUtility.GetRect(0,89,GUILayout.ExpandWidth(true));
+        EditorGUI.DrawRect(header,Rgb(0x2b3028));
+        EditorGUI.DrawRect(new Rect(18,header.y+16,17,2),mark);
+        GUI.Label(new Rect(42,header.y+8,position.width-71,20),"EDITOR WORKSPACE",detail);
+        GUI.Label(new Rect(17,header.y+25,position.width-34,35),"Unity Together",title);
+        GUI.Label(new Rect(18,header.y+62,position.width-36,21),room==null?"Scene collaboration   /   0.2.1":
+            room.status+"   /   "+room.people.Count+" online",detail);
+        EditorGUI.DrawRect(new Rect(0,header.yMax-1,position.width,1),rule);
         scroll=EditorGUILayout.BeginScrollView(scroll);
-        EditorGUILayout.BeginVertical(new GUIStyle{padding=new RectOffset(13,13,8,12)});
-        if(error!="")EditorGUILayout.HelpBox(error,MessageType.Warning);
+        EditorGUILayout.BeginVertical(new GUIStyle{padding=new RectOffset(18,18,4,18)});
+        if(error!="")Notice(error,MessageType.Warning);
         if(room==null)Lobby();
         else{
             if(room.Ready){
-                int next=GUILayout.Toolbar(tab,new[]{"Сцена","Чат","Файли "+room.inbox.Count,"Код","Чернетки"},GUILayout.Height(26));
+                GUILayout.Space(10);
+                int next=GUILayout.Toolbar(tab,new[]{"Scene","Chat","Files "+room.inbox.Count,"Code","Drafts"},tabStyle,GUILayout.Height(30));
                 if(next!=tab){tab=next;GUI.FocusControl(null);scroll=Vector2.zero;}
                 if(tab==0)ScenePanel();else if(tab==1)Chat();else if(tab==2)AssetsPanel();else if(tab==3)Pad();else DraftPanel();
             }else if(room.CanReconnect){
-                EditorGUILayout.HelpBox("Живий обмін призупинено. Локальні зміни не буде надіслано; перед поверненням плагін збереже копію, якщо сцена змінена.",MessageType.Warning);
-                if(Button("Перепідключитися",true))Run(()=>room.Reconnect());
+                Notice("Live sync is paused. Local edits won’t be sent. If the scene changed, Together saves a copy before rejoining.",MessageType.Warning);
+                if(Button("Reconnect",true))Run(()=>room.Reconnect());
             }
             GUILayout.Space(12);
-            if(Button("Вийти з кімнати"))Stop();
+            if(Button("Leave room"))Stop();
         }
         EditorGUILayout.EndVertical();EditorGUILayout.EndScrollView();
     }
     void Lobby(){
-        Section("Твій профіль");
-        nick=EditorGUILayout.TextField("Нікнейм",nick);
-        Section("01    Створити кімнату");
-        EditorGUILayout.LabelField("Сцена",SceneManager.GetActiveScene().name);
-        ip=EditorGUILayout.Popup("Адреса LAN / VPN",ip,addresses);
-        port=EditorGUILayout.IntField("TCP-порт",port);
-        if(addresses[ip]=="127.0.0.1")EditorGUILayout.HelpBox("Ця адреса працює тільки на твоєму ПК.",MessageType.Info);
+        Section("Profile");
+        nick=Field("Display name",nick);
+        Section("01 / Host a room");
+        EditorGUILayout.LabelField("Scene",SceneManager.GetActiveScene().name);
+        EditorGUILayout.BeginHorizontal();GUILayout.Label("LAN / VPN address",label,GUILayout.Width(112));
+        var addrRect=GUILayoutUtility.GetRect(0,25,GUILayout.ExpandWidth(true));
+        ip=EditorGUI.Popup(addrRect,ip,addresses,popup);
+        GUI.Label(new Rect(addrRect.xMax-17,addrRect.y+2,15,20),"▾",detail);
+        EditorGUILayout.EndHorizontal();
+        EditorGUILayout.BeginHorizontal();GUILayout.Label("TCP port",label,GUILayout.Width(112));
+        port=EditorGUILayout.IntField(port,field,GUILayout.Height(25));EditorGUILayout.EndHorizontal();
+        if(addresses[ip]=="127.0.0.1")Notice("This address works only on this PC.",MessageType.Info);
         if(Button("Create Room",true))Run(()=>Connect(true));
-        if(GUILayout.Button("Оновити список адрес",EditorStyles.linkLabel))Addresses();
-        Section("02    Приєднатися");
-        invite=EditorGUILayout.TextField("Запрошення",invite);
+        if(GUILayout.Button("Refresh network addresses",EditorStyles.linkLabel))Addresses();
+        Section("02 / Join a room");
+        invite=Field("Invitation",invite);
         if(Button("Join Room"))Run(()=>Connect(false));
         GUILayout.Space(14);
-        EditorGUILayout.HelpBox("Потрібні однакова версія Unity і копія проєкту з .meta. При вході відкриється копія сцени хоста. Лише для довіреної LAN або VPN. Трафік плагіна не шифрується.",MessageType.Warning);
+        Notice("Use the same Unity version and project assets, including .meta files. Joining opens a copy of the host scene. Use a trusted LAN or encrypted VPN; the plugin’s TCP traffic is not encrypted.",MessageType.Warning);
     }
-    string Name(string id)=>room.people.TryGetValue(id,out var p)?p.nick:"Учасник";
+    string Name(string id)=>room.people.TryGetValue(id,out var p)?p.nick:"Participant";
     void ScenePanel(){
         var r=room;
         Section(r.mirror.scene.name);
-        if(r.host&&Button("Скопіювати запрошення",true)){
-            EditorGUIUtility.systemCopyBuffer=share;ShowNotification(new GUIContent("Скопійовано"));
+        if(r.host&&Button("Copy invitation",true)){
+            EditorGUIUtility.systemCopyBuffer=share;ShowNotification(new GUIContent("Copied"));
         }
-        Section("Учасники");
+        Section("Participants");
         foreach(var p in r.people.Values){
-            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
-            GUILayout.Label(p.nick+(p.who==r.self?"  ·  ти":"")+(p.who=="host"?"  ·  хост":""));
-            if(p.who!=r.self&&GUILayout.Button("До камери",GUILayout.Width(90))&&SceneView.lastActiveSceneView){
+            EditorGUILayout.BeginHorizontal(row);
+            GUILayout.Label(p.nick+(p.who==r.self?"  ·  you":"")+(p.who=="host"?"  ·  host":""));
+            if(p.who!=r.self&&GUILayout.Button("Go to view",secondary,GUILayout.Width(100),GUILayout.Height(24))&&SceneView.lastActiveSceneView){
                 var v=SceneView.lastActiveSceneView;v.LookAt(p.eye+p.look*Vector3.forward*v.cameraDistance,p.look);
             }
             EditorGUILayout.EndHorizontal();
         }
-        show=EditorGUILayout.ToggleLeft("Показувати камери й курсори",show);
-        Section("Захист об’єктів");
+        show=EditorGUILayout.ToggleLeft("Show cameras and cursors",show);
+        Section("Object locks");
         string id=r.mirror.Id(Selection.activeGameObject);
-        if(id=="")GUILayout.Label("Вибери об’єкт у Hierarchy",EditorStyles.miniLabel);
-        else if(!r.locks.ContainsKey(id)&&Button("Заблокувати для інших"))r.Submit(new Packet{type="lock",selected=id});
+        if(id=="")GUILayout.Label("Select an object in the Hierarchy.",EditorStyles.miniLabel);
+        else if(!r.locks.ContainsKey(id)&&Button("Lock for others"))r.Submit(new Packet{type="lock",selected=id});
         foreach(var pair in r.locks.ToArray()){
             EditorGUILayout.BeginHorizontal();
             GUILayout.Label(Name(pair.Value)+"  /  "+r.mirror.Get(pair.Key)?.name);
-            if(pair.Value==r.self&&GUILayout.Button("Зняти",GUILayout.Width(65)))r.Submit(new Packet{type="unlock",selected=pair.Key});
+            if(pair.Value==r.self&&GUILayout.Button("Unlock",secondary,GUILayout.Width(80),GUILayout.Height(24)))r.Submit(new Packet{type="unlock",selected=pair.Key});
             EditorGUILayout.EndHorizontal();
         }
-        Section("Історія");
-        r.autoSave=EditorGUILayout.ToggleLeft("Копіювати змінену сцену кожні 3 хв",r.autoSave);
-        if(Button("Зберегти копію"))Run(()=>{r.Log(r.SaveCopy());ShowNotification(new GUIContent("Копію збережено"));});
-        if(Button("Відкрити історію")){if(!AssetDatabase.IsValidFolder("Assets/TogetherSessions"))AssetDatabase.CreateFolder("Assets","TogetherSessions");EditorUtility.RevealInFinder(Path.GetFullPath("Assets/TogetherSessions"));}
-        Section("Локальний тест");
-        if(r.host&&Button("Запросити команду в Play"))r.Submit(new Packet{type="play"});
+        Section("Checkpoints");
+        r.autoSave=EditorGUILayout.ToggleLeft("Save a checkpoint every 3 minutes",r.autoSave);
+        if(Button("Save checkpoint"))Run(()=>{r.Log(r.SaveCopy());ShowNotification(new GUIContent("Checkpoint saved"));});
+        if(Button("Open checkpoints")){if(!AssetDatabase.IsValidFolder("Assets/TogetherSessions"))AssetDatabase.CreateFolder("Assets","TogetherSessions");EditorUtility.RevealInFinder(Path.GetFullPath("Assets/TogetherSessions"));}
+        Section("Local play test");
+        if(r.host&&Button("Invite team to Play mode"))r.Submit(new Packet{type="play"});
         if(r.playRequest){
-            EditorGUILayout.HelpBox("Play завершує сеанс. Кожен запускає свою локальну сцену.",MessageType.Info);
-            if(Button("Вийти та запустити Play")){Stop();EditorApplication.isPlaying=true;GUIUtility.ExitGUI();}
+            Notice("Play mode ends the session. Everyone runs their own local scene.",MessageType.Info);
+            if(Button("Leave and enter Play mode")){Stop();EditorApplication.isPlaying=true;GUIUtility.ExitGUI();}
         }
     }
     void DraftPanel(){
         var r=room;
-        Section("Чернетки сцени");
+        Section("Scene drafts");
         if(!r.host){
             if(!r.InDraft){
-                EditorGUILayout.HelpBox("Працюй у своїй копії, не змінюючи сцену хоста.",MessageType.Info);
-                if(Button("Почати чернетку",true))Run(()=>r.BeginDraft());
+                Notice("Work in your copy without changing the host scene.",MessageType.Info);
+                if(Button("Start draft",true))Run(()=>r.BeginDraft());
                 return;
             }
-            EditorGUILayout.HelpBox("Доступні назви й трансформи наявних об’єктів, нові прості об’єкти в корені та видалення об’єктів без дітей. Зміни компонентів і переприв’язування не передаються.",MessageType.Info);
+            Notice("Drafts include names, transforms, simple root objects and leaf deletions. Component changes and reparenting aren’t shared.",MessageType.Info);
             using(new EditorGUI.DisabledScope(r.AwaitingDraft)){
-                if(Button("Надіслати хосту",true))Run(()=>r.SubmitDraft());
-                if(Button("Повернутися до живої сцени"))Run(()=>r.Reconnect());
+                if(Button("Submit to host",true))Run(()=>r.SubmitDraft());
+                if(Button("Return to live scene"))Run(()=>r.Reconnect());
             }
             return;
         }
-        if(r.proposals.Count==0){GUILayout.Label("Немає чернеток на розгляд.",EditorStyles.wordWrappedLabel);return;}
+        if(r.proposals.Count==0){GUILayout.Label("No drafts to review.",EditorStyles.wordWrappedLabel);return;}
         foreach(var proposal in r.proposals.ToArray()){
             Section(proposal.name+" · "+proposal.edits.Count);
             foreach(var edit in proposal.edits.ToArray()){
-                EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+                EditorGUILayout.BeginVertical(row);
                 GUILayout.Label(edit.Kind+" · "+edit.Label,EditorStyles.boldLabel);
                 var blocked=r.DraftBlock(edit);
                 bool conflict=r.DraftConflict(edit);
-                if(blocked!=null)EditorGUILayout.HelpBox(blocked,MessageType.Warning);
-                else if(conflict)EditorGUILayout.HelpBox("Сцену змінено після початку чернетки.",MessageType.Warning);
+                if(blocked!=null)Notice(blocked,MessageType.Warning);
+                else if(conflict)Notice("The scene changed after the draft began.",MessageType.Warning);
                 EditorGUILayout.BeginHorizontal();
-                if(Button(preview==edit?"Сховати":"Показати")){
+                if(Button(preview==edit?"Hide preview":"Preview")){
                     preview=preview==edit?null:edit;SceneView.RepaintAll();
                 }
                 using(new EditorGUI.DisabledScope(blocked!=null)){
-                    if(Button(conflict?"Взяти версію гостя":"Прийняти",true))Run(()=>{
+                    if(Button(conflict?"Use guest edit":"Accept",true))Run(()=>{
                         r.ApplyDraft(proposal,edit,conflict);if(preview==edit)preview=null;
                     });
                 }
-                if(Button(conflict?"Лишити свою":"Відхилити")){
+                if(Button(conflict?"Keep mine":"Dismiss")){
                     r.DismissDraft(proposal,edit);if(preview==edit)preview=null;SceneView.RepaintAll();
                 }
                 EditorGUILayout.EndHorizontal();EditorGUILayout.EndVertical();
@@ -203,55 +278,55 @@ public sealed class TogetherWindow:EditorWindow {
         }
     }
     void Chat(){
-        Section("Чат і події");
+        Section("Chat and activity");
         chatScroll=EditorGUILayout.BeginScrollView(chatScroll,GUILayout.Height(Mathf.Max(140,position.height-270)));
         foreach(var line in room.log)GUILayout.Label(line,EditorStyles.wordWrappedLabel);
         EditorGUILayout.EndScrollView();
         GUI.SetNextControlName("compose");
-        message=EditorGUILayout.TextField(message,GUILayout.Height(25));
+        message=EditorGUILayout.TextField(message,field,GUILayout.Height(28));
         bool enter=Event.current.type==EventType.KeyDown&&Event.current.keyCode==KeyCode.Return&&GUI.GetNameOfFocusedControl()=="compose";
-        if((Button("Надіслати",true)||enter)&&message.Trim()!=""){
+        if((Button("Send",true)||enter)&&message.Trim()!=""){
             room.Submit(new Packet{type="chat",text=message});message="";GUI.FocusControl(null);
             chatScroll.y=100000;if(enter)Event.current.Use();
         }
     }
     void AssetsPanel(){
-        Section("Передати ресурс");
-        GUILayout.Label("Вибери файл у Project. FBX, OBJ, PNG, JPG, TGA, WAV, OGG, MP3, TXT або JSON до 16 МіБ.",EditorStyles.wordWrappedLabel);
-        if(Button("Надіслати вибраний файл",true))Run(()=>{var p=Files.Pick();room.Submit(p);room.Log("Надіслано "+p.asset);});
-        Section("Вхідні  /  Assets/TogetherInbox");
+        Section("Share an asset");
+        GUILayout.Label("Select an FBX, OBJ, PNG, JPG, TGA, WAV, OGG, MP3, TXT or JSON file up to 16 MiB in the Project window.",EditorStyles.wordWrappedLabel);
+        if(Button("Send selected file",true))Run(()=>{var p=Files.Pick();room.Submit(p);room.Log("Sent "+p.asset);});
+        Section("Inbox / Assets/TogetherInbox");
         foreach(var p in room.inbox.ToArray()){
             GUILayout.Label(p.nick+"   ·   "+p.asset);
             EditorGUILayout.BeginHorizontal();
-            if(Button("Імпорт"))Run(()=>{Files.Accept(p);room.inbox.Remove(p);});
-            if(Button("Відхилити"))room.inbox.Remove(p);
+            if(Button("Import"))Run(()=>{Files.Accept(p);room.inbox.Remove(p);});
+            if(Button("Dismiss"))room.inbox.Remove(p);
             EditorGUILayout.EndHorizontal();
         }
     }
     void Pad(){
         var r=room;bool mine=r.writer==r.self;
-        Section(r.scriptName+"   /   "+(r.writer==""?"Вільно":Name(r.writer)));
-        if(r.writer==""&&Button("Редагувати",true))r.Submit(new Packet{type="claim"});
+        Section(r.scriptName+"   /   "+(r.writer==""?"Available":Name(r.writer)));
+        if(r.writer==""&&Button("Edit",true))r.Submit(new Packet{type="claim"});
         if(mine){
-            if(Button("Завантажити вибраний .cs"))Run(()=>{
+            if(Button("Load selected .cs"))Run(()=>{
                 var path=AssetDatabase.GetAssetPath(Selection.activeObject);
-                if(!path.EndsWith(".cs")||!File.Exists(path)||new FileInfo(path).Length>250000)throw new Exception("Вибери .cs до 250 КБ");
+                if(!path.EndsWith(".cs")||!File.Exists(path)||new FileInfo(path).Length>250000)throw new Exception("Select a .cs file up to 250 KB.");
                 Edit(Path.GetFileName(path),File.ReadAllText(path));
             });
-            if(Button("Передати редагування"))r.Submit(new Packet{type="release"});
+            if(Button("Release editor"))r.Submit(new Packet{type="release"});
         }
         padScroll=EditorGUILayout.BeginScrollView(padScroll,GUILayout.Height(230));
         using(new EditorGUI.DisabledScope(!mine)){
-            var text=EditorGUILayout.TextArea(r.script,GUILayout.ExpandHeight(true));
+            var text=EditorGUILayout.TextArea(r.script,codeField,GUILayout.ExpandHeight(true));
             if(mine&&text!=r.script&&text.Length<=250000)Edit(r.scriptName,text);
         }
         EditorGUILayout.EndScrollView();
-        if(Button("Копіювати код"))EditorGUIUtility.systemCopyBuffer=r.script;
-        if(Button("Експортувати .cs…"))Run(()=>{
-            string path=EditorUtility.SaveFilePanel("Перевір код перед компіляцією","",Path.GetFileNameWithoutExtension(r.scriptName),"cs");
+        if(Button("Copy code"))EditorGUIUtility.systemCopyBuffer=r.script;
+        if(Button("Export .cs…"))Run(()=>{
+            string path=EditorUtility.SaveFilePanel("Review code before compiling","",Path.GetFileNameWithoutExtension(r.scriptName),"cs");
             if(path!="")File.WriteAllText(path,r.script);
         });
-        GUILayout.Label("При виході копія потрапить у Library/TogetherDrafts. Збереження в Assets може завершити сеанс через перекомпіляцію.",EditorStyles.wordWrappedLabel);
+        GUILayout.Label("A copy is saved in Library/TogetherDrafts on exit. Saving in Assets may end the session when Unity recompiles.",EditorStyles.wordWrappedLabel);
     }
     void Edit(string name,string text){
         room.script=text;room.scriptName=name;room.Submit(new Packet{type="pad",key="edit",asset=name,text=text});
@@ -266,11 +341,11 @@ public sealed class TogetherWindow:EditorWindow {
         if(Event.current.type!=EventType.Repaint)return;
         if(preview!=null&&room.host&&tab==4){
             var g=room.mirror.Get(preview.Id);
-            if(preview.before!=null&&g)DrawDraftMarker(g.transform.position,new Color(.98f,.37f,.36f),"Зараз: "+preview.Label);
+            if(preview.before!=null&&g)DrawDraftMarker(g.transform.position,new Color(.98f,.37f,.36f),"Current: "+preview.Label);
             if(preview.after!=null){
                 var parent=room.mirror.Get(preview.after.parent);
                 var proposed=parent?parent.transform.TransformPoint(preview.after.position):preview.after.position;
-                DrawDraftMarker(proposed,mint,"Чернетка: "+preview.Label);
+                DrawDraftMarker(proposed,mark,"Draft: "+preview.Label);
             }
         }
         if(!show)return;

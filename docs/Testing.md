@@ -69,8 +69,8 @@ Run the same loopback fixture to cover a private guest draft, three types of pro
 ### One-PC editor smoke test
 
 1. Start two Unity editors with separate disposable projects on the exact same 6000.3 patch. Install the 0.2 preview package in both; use `127.0.0.1`.
-2. On the guest open **Чернетки → Почати чернетку**. Move and rename a cube, add a different root cube, and delete a leaf. Verify the host has not changed.
-3. Move the first cube at the host. Submit the guest draft and verify the guest rejoins the current host scene. Use **Показати** on the host to see both positions. Accept the new cube, keep the host move, and reject the deletion.
+2. On the guest open **Drafts → Start draft**. Move and rename a cube, add a different root cube, and delete a leaf. Verify the host has not changed.
+3. Move the first cube at the host. Submit the guest draft and verify the guest rejoins the current host scene. Use **Preview** on the host to see both positions. Accept the new cube, keep the host move, and reject the deletion.
 4. Disconnect the guest's TCP connection without closing either editor. Change a host object. The guest should display reconnection status, then open the latest scene with no extra cubes. Check for a saved local copy if the guest scene was dirty.
 
 External TCP/LAN/VPN across two PCs remains out of this test.

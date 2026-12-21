@@ -2,7 +2,7 @@
 
 **Build a Unity scene with friends in real time.** Host a room directly in the editor, share the invite, and see where everyone is working.
 
-[**Download for Windows · 0.2.0**](https://github.com/illya7685765/Unity-Together/releases/download/v0.2.0-preview.1/UnityTogether-0.2.0-preview.1-Windows.zip) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/latest) · [0.1.1 archive](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md) · [Українська інструкція](docs/UA.md)
+[**Download for Windows**](https://github.com/illya7685765/Unity-Together/releases/latest) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/latest) · [0.1.1 archive](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md)
 
 **Windows launcher · Unity 6.3 LTS · Trusted LAN or VPN**
 
@@ -29,11 +29,15 @@
 | ↑ / ↓ | Change the selected project |
 | F5 | Refresh project status after closing Unity |
 
-## What's new in 0.2.0
+## The Windows and Unity workspaces
 
-Install **0.2.0** on both editors in spare project copies. The 0.1.1 download remains available separately. Both need the same Unity patch and project revision. 0.1 room invitations cannot join 0.2 rooms.
+Version **0.2.1** uses English throughout the launcher and editor panel. The launcher puts projects in a flat table with a separate detail pane. The editor uses a compact graphite and olive theme, clearer labels and restrained controls. This is a presentation update: rooms, drafts, networking and project installation behave as before.
 
-- **Scene drafts:** a guest can stop sharing live edits and work in the guest scene copy. Submit tracked edits from **Чернетки**. The host sees one row per object, can preview current and proposed positions, and can accept or dismiss each row. A competing host edit requires an explicit choice. A checkpoint is saved before applying a row.
+## Scene drafts and reconnection
+
+Install the same Unity Together build on both editors in spare project copies. The 0.1.1 download remains available separately. Both need the same Unity patch and project revision. 0.1 room invitations cannot join 0.2 rooms.
+
+- **Scene drafts:** a guest can stop sharing live edits and work in the guest scene copy. Submit tracked edits from **Drafts**. The host sees one row per object, can preview current and proposed positions, and can accept or dismiss each row. A competing host edit requires an explicit choice. A checkpoint is saved before applying a row.
 - **Supported draft changes:** rename, move, rotate and scale existing objects; add a simple object at the root; or delete a leaf object. Component edits, reparenting, prefab creation and UI layout are not supported in drafts. Live editing retains its existing feature set.
 - **Connection recovery:** if a guest disconnects after joining, the plugin can reconnect and open a fresh host snapshot without restarting Unity. It saves a local copy of modified work and never automatically replays it. A draft interrupted before submission stays local until the guest chooses to rejoin; rejoining saves a copy and ends that draft.
 - **Join feedback:** malformed invitations and version mismatches get separate messages; when the host is unreachable, the editor points out what to check without claiming to know the network cause.
@@ -41,12 +45,12 @@ Install **0.2.0** on both editors in spare project copies. The 0.1.1 download re
 ## First room in five minutes
 
 1. **Start from the same project revision.** Keep the original `.meta` files, packages and project settings. Use the exact same Unity patch on each computer. Development target is `6000.3.20f1`.
-2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project from the list or click **Обрати папку**, then click **Встановити плагін**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone. When updating an existing embedded install, close Unity and move the old package folder outside the project before running the new installer.
-3. **Host.** Open one small saved scene. In **Tools → Unity Together**, enter a nickname, choose the LAN or VPN address your friend can reach, then click **Create Room → Скопіювати запрошення**. Send the full invite privately.
-4. **Guest.** Save your current scene. Paste the invite under **Запрошення** and press **Join Room**. A new local copy of the host scene opens under `Assets/TogetherSessions`.
-5. **Try it.** Create a cube. Have your friend move it while you adjust a light. Use **Заблокувати для інших** before editing an object someone else might touch. Save the host scene with Ctrl+S once you have reviewed the changes.
+2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project from the list or click **Browse folder**, then click **Install plugin**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone. When updating an existing embedded install, close Unity and move the old package folder outside the project before running the new installer.
+3. **Host.** Open one small saved scene. In **Tools → Unity Together**, enter a nickname, choose the LAN or VPN address your friend can reach, then click **Create Room → Copy invitation**. Send the full invite privately.
+4. **Guest.** Save your current scene. Paste the invite under **Invitation** and press **Join Room**. A new local copy of the host scene opens under `Assets/TogetherSessions`.
+5. **Try it.** Create a cube. Have your friend move it while you adjust a light. Use **Lock for others** before editing an object someone else might touch. Save the host scene with Ctrl+S once you have reviewed the changes.
 
-The interface is in Ukrainian. The [Ukrainian guide](docs/UA.md) covers the controls, recovery and troubleshooting.
+For detailed verification and troubleshooting, see the [test notes](docs/Testing.md).
 
 ### Install without the Windows launcher
 

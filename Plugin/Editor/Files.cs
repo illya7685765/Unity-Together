@@ -12,17 +12,17 @@ internal static class Files {
     internal static Packet Pick(){
         string file=AssetDatabase.GetAssetPath(Selection.activeObject);
         if(!file.StartsWith("Assets/")||!File.Exists(file)||new FileInfo(file).Length>16777216)
-            throw new Exception("Вибери файл до 16 МіБ у Project");
+            throw new Exception("Select a file up to 16 MiB in the Project window.");
         var p=new Packet{type="file",asset=Path.GetFileName(file),meta=AssetDatabase.AssetPathToGUID(file),data=Convert.ToBase64String(File.ReadAllBytes(file))};
-        if(!Valid(p))throw new Exception("Формат не підтримується");
+        if(!Valid(p))throw new Exception("This file format is not supported.");
         return p;
     }
     internal static void Accept(Packet p){
         if(!Valid(p))throw new Exception("Invalid file");
-        if(AssetDatabase.GUIDToAssetPath(p.meta)!="")throw new Exception("Цей GUID уже є в проєкті");
+        if(AssetDatabase.GUIDToAssetPath(p.meta)!="")throw new Exception("That GUID already exists in the project.");
         string dir="Assets/TogetherInbox";if(!AssetDatabase.IsValidFolder(dir))AssetDatabase.CreateFolder("Assets","TogetherInbox");
         string path=dir+"/"+p.asset;
-        if(File.Exists(path)||File.Exists(path+".meta"))throw new Exception("Файл уже існує");
+        if(File.Exists(path)||File.Exists(path+".meta"))throw new Exception("That file already exists.");
         var data=Convert.FromBase64String(p.data);
         using(var stream=File.Open(path,FileMode.CreateNew,FileAccess.Write))stream.Write(data,0,data.Length);
         File.WriteAllText(path+".meta","fileFormatVersion: 2\nguid: "+p.meta+"\n");
