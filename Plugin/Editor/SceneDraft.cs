@@ -5,7 +5,12 @@ using UnityEngine;
 
 namespace TogetherStudio {
 [Serializable] internal sealed class DraftEdit {
-    public Node before,after;
+    // Unity may serialize inline null managed objects as default objects. Explicit presence bits
+    // keep additions and removals distinct across both Unity and the standalone fixture.
+    public bool hasBefore,hasAfter;
+    public Node baseline,result;
+    internal Node before {get=>hasBefore?baseline:null;set{hasBefore=value!=null;baseline=value;}}
+    internal Node after {get=>hasAfter?result:null;set{hasAfter=value!=null;result=value;}}
     internal string Id=>after?.id??before?.id;
     internal string Label=>after?.label??before?.label??"";
     internal string Kind=>before==null?"Додано":after==null?"Видалено":"Змінено";
