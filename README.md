@@ -2,13 +2,19 @@
 
 **Build a Unity scene with friends in real time.** Host a room directly in the editor, share the invite, and see where everyone is working.
 
-[**Download for Windows**](https://github.com/illya7685765/Unity-Together/raw/main/downloads/UnityTogether-0.1.1.zip) · [Українська інструкція](docs/UA.md) · [Testing](docs/Testing.md)
+[**Download Windows alpha**](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md) · [Українська інструкція](docs/UA.md)
 
 ![Unity 6.3](https://img.shields.io/badge/Unity-6.3-212938) ![Alpha](https://img.shields.io/badge/status-alpha-59eac7) ![LAN and VPN](https://img.shields.io/badge/network-LAN%20%2F%20VPN-304762)
 
 ![Two Unity editors showing live cube edits in both directions](docs/live-editor.gif)
 
 **Live editor recording** · Two real Unity 6.3 LTS editors on one Windows PC, connected over TCP loopback. The demonstration uses scripted cube moves in disposable project copies. [Verification and limitations](docs/Testing.md#live-editor-test)
+
+### Technical snapshot
+
+- **Unity editor tooling in C#:** room controls, live scene edits and per-object locks.
+- **Host-authoritative synchronization over TCP:** the guest starts from a host scene snapshot; the host then orders incoming changes.
+- **Windows packaging:** a launcher installs the embedded Unity package. Verified in a clean project with Unity `6000.3.20f1`.
 
 > [!IMPORTANT]
 > **Experimental editor tool.** Use a disposable copy or a clean Git branch. Every participant can edit or delete scene objects. Only join trusted people on a private LAN or encrypted VPN. The TCP connection itself is unencrypted. Never expose the port publicly.
