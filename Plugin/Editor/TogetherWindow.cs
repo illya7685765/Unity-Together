@@ -21,7 +21,7 @@ public sealed class TogetherWindow:EditorWindow {
         textColor=Rgb(0xeeeee4),subtle=Rgb(0xb9c0b2),accent=Rgb(0x596c4f),mark=Rgb(0xb0be9f);
     static Color Rgb(int hex)=>new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
     readonly System.Collections.Generic.List<Texture2D> surfaces=new System.Collections.Generic.List<Texture2D>();
-    GUIStyle primary,secondary,tabStyle,field,notice,warning,section,label,detail,row,title;
+    GUIStyle primary,secondary,tabStyle,field,popup,codeField,notice,warning,section,label,detail,row,title;
     Texture2D Fill(Color fill,Color border){
         var t=new Texture2D(3,3,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave,filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
         for(int y=0;y<3;y++)for(int x=0;x<3;x++)t.SetPixel(x,y,x==1&&y==1?fill:border);
@@ -59,6 +59,8 @@ public sealed class TogetherWindow:EditorWindow {
         field=Control(EditorStyles.textField,Rgb(0x242721),Rgb(0x2b2f28),shell,rule);
         field.alignment=TextAnchor.MiddleLeft;field.padding=new RectOffset(7,7,2,2);
         field.margin=new RectOffset(0,0,3,3);
+        popup=new GUIStyle(field){padding=new RectOffset(7,24,2,2)};
+        codeField=new GUIStyle(field){alignment=TextAnchor.UpperLeft,padding=new RectOffset(9,9,7,7),wordWrap=true};
         title=Ink(EditorStyles.boldLabel,25,textColor);
         section=Ink(EditorStyles.boldLabel,14,textColor);
         label=Ink(EditorStyles.label,12,textColor);
@@ -179,7 +181,11 @@ public sealed class TogetherWindow:EditorWindow {
         nick=Field("Display name",nick);
         Section("01 / Host a room");
         EditorGUILayout.LabelField("Scene",SceneManager.GetActiveScene().name);
-        ip=EditorGUILayout.Popup("LAN / VPN address",ip,addresses);
+        EditorGUILayout.BeginHorizontal();GUILayout.Label("LAN / VPN address",label,GUILayout.Width(112));
+        var addrRect=GUILayoutUtility.GetRect(0,25,GUILayout.ExpandWidth(true));
+        ip=EditorGUI.Popup(addrRect,ip,addresses,popup);
+        GUI.Label(new Rect(addrRect.xMax-17,addrRect.y+2,15,20),"▾",detail);
+        EditorGUILayout.EndHorizontal();
         EditorGUILayout.BeginHorizontal();GUILayout.Label("TCP port",label,GUILayout.Width(112));
         port=EditorGUILayout.IntField(port,field,GUILayout.Height(25));EditorGUILayout.EndHorizontal();
         if(addresses[ip]=="127.0.0.1")Notice("This address works only on this PC.",MessageType.Info);
@@ -311,7 +317,7 @@ public sealed class TogetherWindow:EditorWindow {
         }
         padScroll=EditorGUILayout.BeginScrollView(padScroll,GUILayout.Height(230));
         using(new EditorGUI.DisabledScope(!mine)){
-            var text=EditorGUILayout.TextArea(r.script,GUILayout.ExpandHeight(true));
+            var text=EditorGUILayout.TextArea(r.script,codeField,GUILayout.ExpandHeight(true));
             if(mine&&text!=r.script&&text.Length<=250000)Edit(r.scriptName,text);
         }
         EditorGUILayout.EndScrollView();
