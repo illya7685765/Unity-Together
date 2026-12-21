@@ -1,37 +1,28 @@
 # Unity Together
 
-**Build a Unity scene with friends in real time.** Host a room directly in the editor, share the invite, and see where everyone is working.
+Edit the same Unity scene from two editors. Host a room, share an invite, and move objects together without leaving Unity.
 
-[**Download for Windows**](https://github.com/illya7685765/Unity-Together/releases/latest) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/latest) · [0.1.1 archive](https://github.com/illya7685765/Unity-Together/releases/tag/v0.1.1) · [How it works](#synchronization-model) · [Test notes](docs/Testing.md)
+[**Download for Windows**](https://github.com/illya7685765/Unity-Together/releases/download/v0.2.1/UnityTogether-0.2.1-Windows.zip) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/tag/v0.2.1) · [First room](#first-room-in-five-minutes) · [Test notes](docs/Testing.md)
 
-**Windows launcher · Unity 6.3 LTS · Trusted LAN or VPN**
+**Unity 6.3 LTS · Windows launcher · Trusted LAN or VPN**
 
-![Two Unity editors showing live cube edits in both directions](docs/live-editor.gif)
+![Unity Together 0.2.1 launcher: project list, Unity versions, install status, and a selected-project panel](docs/launcher-0.2.1.png)
 
-**Live editor recording** · Two real Unity 6.3 LTS editors on one Windows PC, connected over TCP loopback. The demonstration uses scripted cube moves in disposable project copies. [Verification and limitations](docs/Testing.md#live-editor-test)
+## What's new in 0.2.1
 
-### Technical snapshot
+- **Windows launcher:** a light project table replaces the old cards. See the Unity version and install status at a glance, then select a project to install the plugin from the detail pane. Browse and drag-and-drop still work.
+- **Unity editor panel:** a graphite and olive layout with clearer room controls, restrained buttons, and dedicated tabs for Scene, Chat, Files, Code, and Drafts.
+- **English throughout:** the launcher, editor panel, status messages, errors, setup guide, and release notes are all in English.
+- **Same collaboration workflow:** rooms, live sync, private drafts, per-object review, and reconnection work as before. No protocol changes in this release.
 
-- **Unity editor tooling in C#:** room controls, live scene edits and per-object locks.
-- **Host-authoritative synchronization over TCP:** the guest starts from a host scene snapshot; the host then orders incoming changes.
-- **Windows packaging:** a launcher installs the embedded Unity package. Verified in a clean project with Unity `6000.3.20f1`.
+## See it in action
+
+![Live editing demonstration: two Unity editors moving cubes in both directions](docs/live-editor.gif)
+
+Recorded in two real Unity 6.3 LTS editors on one Windows PC over TCP loopback. This earlier recording shows the collaboration workflow, not the new interface. [Verification and limitations](docs/Testing.md#live-editor-test)
 
 > [!IMPORTANT]
-> **Experimental editor tool.** Use a disposable copy or a clean Git branch. Every participant can edit or delete scene objects. Only join trusted people on a private LAN or encrypted VPN. The TCP connection itself is unencrypted. Never expose the port publicly.
-
-![Unity Together 0.1.1 project picker with example projects](docs/setup.png)
-
-**Windows launcher** finds local projects and shows the editor version and installation status. Select a project or drop its folder onto the window. The screenshot above is from 0.1.1; the example scenes are illustrations. The example names and paths above are fictional.
-
-| Shortcut | Action |
-| --- | --- |
-| Ctrl+O | Browse for a project folder |
-| ↑ / ↓ | Change the selected project |
-| F5 | Refresh project status after closing Unity |
-
-## The Windows and Unity workspaces
-
-Version **0.2.1** uses English throughout the launcher and editor panel. The launcher puts projects in a flat table with a separate detail pane. The editor uses a compact graphite and olive theme, clearer labels and restrained controls. This is a presentation update: rooms, drafts, networking and project installation behave as before.
+> **Experimental editor tool.** Use a disposable project copy or a clean Git branch. Participants can edit or delete scene objects. Use a trusted private LAN or encrypted VPN. The plugin's TCP traffic is not encrypted; do not expose its port publicly.
 
 ## Scene drafts and reconnection
 
@@ -43,6 +34,8 @@ Install the same Unity Together build on both editors in spare project copies. T
 - **Join feedback:** malformed invitations and version mismatches get separate messages; when the host is unreachable, the editor points out what to check without claiming to know the network cause.
 
 ## First room in five minutes
+
+**Launcher shortcuts:** Ctrl+O browses for a project, arrow keys change the selection, and F5 refreshes the list.
 
 1. **Start from the same project revision.** Keep the original `.meta` files, packages and project settings. Use the exact same Unity patch on each computer. Development target is `6000.3.20f1`.
 2. **Install on each computer.** Extract the complete Windows download. Close the project, run `UnityTogether.exe`, select the project from the list or click **Browse folder**, then click **Install plugin**. The installer copies the editor package into `Packages/com.illya.unity-together`. It leaves the manifest alone. When updating an existing embedded install, close Unity and move the old package folder outside the project before running the new installer.
