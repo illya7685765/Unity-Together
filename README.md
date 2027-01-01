@@ -20,7 +20,9 @@ Edit the same Unity scene from two editors. Host a room, share an invite, and mo
 
 The screenshots above were rendered by the actual Windows launcher in its built-in preview mode using demo project names.
 
-[Watch the earlier live editing recording](docs/live-editor.gif) — two real Unity 6.3 LTS editors on one Windows PC over TCP loopback, recorded before this visual refresh. It demonstrates the collaboration workflow, not the 0.3.0 interface. A new live-editor recording is not included in this release. [Verification and limitations](docs/Testing.md)
+![Live editing demonstration: two Unity editors moving cubes in both directions](docs/live-editor.gif)
+
+Earlier live editing recording — two real Unity 6.3 LTS editors on one Windows PC over TCP loopback, recorded before this visual refresh. It demonstrates the collaboration workflow, not the 0.3.0 interface. A new live-editor recording is not included in this release. [Verification and limitations](docs/Testing.md)
 
 > [!IMPORTANT]
 > **Experimental editor tool.** Use a disposable project copy or a clean Git branch. Participants can edit or delete scene objects. Use a trusted private LAN or encrypted VPN. The plugin's TCP traffic is not encrypted; do not expose its port publicly.
