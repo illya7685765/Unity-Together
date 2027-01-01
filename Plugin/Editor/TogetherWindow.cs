@@ -17,11 +17,13 @@ public sealed class TogetherWindow:EditorWindow {
     string[] addresses;
     Vector2 scroll,chatScroll,padScroll;
     bool show=true;
-    static readonly Color shell=Rgb(0x252823),surface=Rgb(0x30342d),rule=Rgb(0x484f42),
-        textColor=Rgb(0xeeeee4),subtle=Rgb(0xb9c0b2),accent=Rgb(0x596c4f),mark=Rgb(0xb0be9f);
+    static readonly Color shell=Rgb(0x141519),surface=Rgb(0x202228),rule=Rgb(0x333640),
+        textColor=Rgb(0xf0f2f7),subtle=Rgb(0xa8adbb),accent=Rgb(0x5269dd),mark=Rgb(0x9baaff),online=Rgb(0x79d6aa);
+    static readonly Color[] avatarColors={Rgb(0x86a0ff),Rgb(0x79d6aa),Rgb(0xe6a97a),Rgb(0xc49bef),Rgb(0xf0a7c8)};
+    const string Release="0.3.0";
     static Color Rgb(int hex)=>new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
     readonly System.Collections.Generic.List<Texture2D> surfaces=new System.Collections.Generic.List<Texture2D>();
-    GUIStyle primary,secondary,tabStyle,field,popup,codeField,notice,warning,section,label,detail,row,title;
+    GUIStyle primary,secondary,tabStyle,field,popup,codeField,notice,warning,section,label,detail,row,title,avatarLetter;
     Texture2D Fill(Color fill,Color border){
         var t=new Texture2D(3,3,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave,filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
         for(int y=0;y<3;y++)for(int x=0;x<3;x++)t.SetPixel(x,y,x==1&&y==1?fill:border);
@@ -51,12 +53,12 @@ public sealed class TogetherWindow:EditorWindow {
     }
     void Styles(){
         if(primary!=null)return;
-        primary=Control(GUI.skin.button,accent,Rgb(0x657958),Rgb(0x4a5a41),accent);
-        secondary=Control(GUI.skin.button,surface,Rgb(0x3c4338),Rgb(0x282d26),rule);
+        primary=Control(GUI.skin.button,accent,Rgb(0x647cf0),Rgb(0x4053b8),accent);
+        secondary=Control(GUI.skin.button,surface,Rgb(0x292c35),Rgb(0x141519),rule);
         tabStyle=Control(GUI.skin.button,shell,surface,accent,rule);
         tabStyle.padding=new RectOffset(4,4,0,0);
         tabStyle.margin=new RectOffset(0,0,0,0);
-        field=Control(EditorStyles.textField,Rgb(0x242721),Rgb(0x2b2f28),shell,rule);
+        field=Control(EditorStyles.textField,Rgb(0x191b20),Rgb(0x292c35),shell,rule);
         field.alignment=TextAnchor.MiddleLeft;field.padding=new RectOffset(7,7,2,2);
         field.margin=new RectOffset(0,0,3,3);
         popup=new GUIStyle(field){padding=new RectOffset(7,24,2,2)};
@@ -64,16 +66,17 @@ public sealed class TogetherWindow:EditorWindow {
         title=Ink(EditorStyles.boldLabel,25,textColor);
         section=Ink(EditorStyles.boldLabel,14,textColor);
         label=Ink(EditorStyles.label,12,textColor);
+        avatarLetter=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,normal={textColor=shell}};
         detail=Ink(EditorStyles.miniLabel,11,subtle);
         row=new GUIStyle{padding=new RectOffset(0,0,5,5),margin=new RectOffset(0,0,2,2)};
         notice=Ink(EditorStyles.wordWrappedLabel,12,subtle);notice.padding=new RectOffset(10,10,7,7);
         notice.border=new RectOffset(1,1,1,1);Paint(notice.normal,surface,rule,subtle);
-        warning=new GUIStyle(notice);Paint(warning.normal,Rgb(0x383b2d),Rgb(0x6c755a),textColor);
+        warning=new GUIStyle(notice);Paint(warning.normal,Rgb(0x352b22),Rgb(0x9a724a),textColor);
     }
     [MenuItem("Tools/Unity Together")]
     public static void Open(){
         var w=GetWindow<TogetherWindow>("Together");
-        w.minSize=new Vector2(400,430);w.Show();
+        w.minSize=new Vector2(400,460);w.Show();
     }
     void OnEnable(){
         nick=EditorPrefs.GetString("Together.Nick","Builder");
@@ -150,12 +153,12 @@ public sealed class TogetherWindow:EditorWindow {
         Styles();
         EditorGUI.DrawRect(new Rect(0,0,position.width,position.height),shell);
         var header=GUILayoutUtility.GetRect(0,89,GUILayout.ExpandWidth(true));
-        EditorGUI.DrawRect(header,Rgb(0x2b3028));
+        EditorGUI.DrawRect(header,Rgb(0x191b20));
         EditorGUI.DrawRect(new Rect(18,header.y+16,17,2),mark);
-        GUI.Label(new Rect(42,header.y+8,position.width-71,20),"EDITOR WORKSPACE",detail);
+        GUI.Label(new Rect(42,header.y+8,position.width-71,20),"UNITY TOGETHER  /  WORKSPACE",detail);
         GUI.Label(new Rect(17,header.y+25,position.width-34,35),"Unity Together",title);
-        GUI.Label(new Rect(18,header.y+62,position.width-36,21),room==null?"Scene collaboration   /   0.2.1":
-            room.status+"   /   "+room.people.Count+" online",detail);
+        GUI.Label(new Rect(18,header.y+62,position.width-36,21),room==null?"Scene collaboration  /  "+Release:
+            room.status+"   /   "+PresentPeople().Length+" online",detail);
         EditorGUI.DrawRect(new Rect(0,header.yMax-1,position.width,1),rule);
         scroll=EditorGUILayout.BeginScrollView(scroll);
         EditorGUILayout.BeginVertical(new GUIStyle{padding=new RectOffset(18,18,4,18)});
@@ -174,9 +177,46 @@ public sealed class TogetherWindow:EditorWindow {
             GUILayout.Space(12);
             if(Button("Leave room"))Stop();
         }
+        GUILayout.Space(12);
+        EditorGUI.DrawRect(GUILayoutUtility.GetRect(0,1,GUILayout.ExpandWidth(true)),rule);
+        GUILayout.Space(5);GUILayout.Label("v"+Release+"  ·  AI-assisted development: ChatGPT",detail);
         EditorGUILayout.EndVertical();EditorGUILayout.EndScrollView();
     }
+    Packet[] PresentPeople(){
+        if(room==null||!room.Ready)return new Packet[0];
+        var persons=room.people.Values.Where(p=>p!=null&&!string.IsNullOrEmpty(p.who)).ToList();
+        if(!persons.Any(p=>p.who==room.self))persons.Add(new Packet{who=room.self,nick=nick});
+        return persons.OrderBy(p=>p.who==room.self?0:p.who=="host"?1:2).ThenBy(p=>p.nick).ToArray();
+    }
+    void TeamRoom(){
+        Section("Team room");
+        var people=PresentPeople();
+        if(people.Length==0){
+            Notice("No active room. Create or join a room to see your team here.",MessageType.Info);return;
+        }
+        int columns=position.width>=580?3:2;
+        int count=people.Length,rows=(count+columns-1)/columns;
+        var rect=GUILayoutUtility.GetRect(0,rows*64+16,GUILayout.ExpandWidth(true));
+        EditorGUI.DrawRect(rect,rule);
+        EditorGUI.DrawRect(new Rect(rect.x+1,rect.y+1,rect.width-2,rect.height-2),Rgb(0x191b20));
+        float w=(rect.width-20-(columns-1)*6)/columns;
+        for(int i=0;i<count;i++){
+            var p=people[i];float x=rect.x+10+(i%columns)*(w+6),y=rect.y+8+(i/columns)*64;
+            var card=new Rect(x,y,w,58);
+            EditorGUI.DrawRect(card,rule);EditorGUI.DrawRect(new Rect(x+1,y+1,w-2,56),surface);
+            Color c=avatarColors[(int)((uint)p.who.GetHashCode()%(uint)avatarColors.Length)];
+            EditorGUI.DrawRect(new Rect(x+8,y+11,29,29),c);
+            var n=string.IsNullOrEmpty(p.nick)?"?":p.nick;
+            GUI.Label(new Rect(x+8,y+11,29,29),n.Substring(0,1).ToUpperInvariant(),avatarLetter);
+            GUI.Label(new Rect(x+44,y+8,w-49,22),n,label);
+            GUI.Label(new Rect(x+44,y+29,w-49,19),p.who==room.self?"You":p.who=="host"?"Host":"Online",detail);
+            EditorGUI.DrawRect(new Rect(x+11,y+43,5,5),online);
+        }
+        GUILayout.Space(3);
+        GUILayout.Label("Connected participants only · no simulated users",detail);
+    }
     void Lobby(){
+        TeamRoom();
         Section("Profile");
         nick=Field("Display name",nick);
         Section("01 / Host a room");
@@ -204,8 +244,9 @@ public sealed class TogetherWindow:EditorWindow {
         if(r.host&&Button("Copy invitation",true)){
             EditorGUIUtility.systemCopyBuffer=share;ShowNotification(new GUIContent("Copied"));
         }
-        Section("Participants");
-        foreach(var p in r.people.Values){
+        TeamRoom();
+        Section("Participant controls");
+        foreach(var p in PresentPeople()){
             EditorGUILayout.BeginHorizontal(row);
             GUILayout.Label(p.nick+(p.who==r.self?"  ·  you":"")+(p.who=="host"?"  ·  host":""));
             if(p.who!=r.self&&GUILayout.Button("Go to view",secondary,GUILayout.Width(100),GUILayout.Height(24))&&SceneView.lastActiveSceneView){
@@ -216,7 +257,7 @@ public sealed class TogetherWindow:EditorWindow {
         show=EditorGUILayout.ToggleLeft("Show cameras and cursors",show);
         Section("Object locks");
         string id=r.mirror.Id(Selection.activeGameObject);
-        if(id=="")GUILayout.Label("Select an object in the Hierarchy.",EditorStyles.miniLabel);
+        if(id=="")GUILayout.Label("Select an object in the Hierarchy.",detail);
         else if(!r.locks.ContainsKey(id)&&Button("Lock for others"))r.Submit(new Packet{type="lock",selected=id});
         foreach(var pair in r.locks.ToArray()){
             EditorGUILayout.BeginHorizontal();
@@ -251,7 +292,7 @@ public sealed class TogetherWindow:EditorWindow {
             }
             return;
         }
-        if(r.proposals.Count==0){GUILayout.Label("No drafts to review.",EditorStyles.wordWrappedLabel);return;}
+        if(r.proposals.Count==0){GUILayout.Label("No drafts to review.",notice);return;}
         foreach(var proposal in r.proposals.ToArray()){
             Section(proposal.name+" · "+proposal.edits.Count);
             foreach(var edit in proposal.edits.ToArray()){
@@ -280,7 +321,7 @@ public sealed class TogetherWindow:EditorWindow {
     void Chat(){
         Section("Chat and activity");
         chatScroll=EditorGUILayout.BeginScrollView(chatScroll,GUILayout.Height(Mathf.Max(140,position.height-270)));
-        foreach(var line in room.log)GUILayout.Label(line,EditorStyles.wordWrappedLabel);
+        foreach(var line in room.log)GUILayout.Label(line,notice);
         EditorGUILayout.EndScrollView();
         GUI.SetNextControlName("compose");
         message=EditorGUILayout.TextField(message,field,GUILayout.Height(28));
@@ -292,7 +333,7 @@ public sealed class TogetherWindow:EditorWindow {
     }
     void AssetsPanel(){
         Section("Share an asset");
-        GUILayout.Label("Select an FBX, OBJ, PNG, JPG, TGA, WAV, OGG, MP3, TXT or JSON file up to 16 MiB in the Project window.",EditorStyles.wordWrappedLabel);
+        GUILayout.Label("Select an FBX, OBJ, PNG, JPG, TGA, WAV, OGG, MP3, TXT or JSON file up to 16 MiB in the Project window.",notice);
         if(Button("Send selected file",true))Run(()=>{var p=Files.Pick();room.Submit(p);room.Log("Sent "+p.asset);});
         Section("Inbox / Assets/TogetherInbox");
         foreach(var p in room.inbox.ToArray()){
@@ -326,7 +367,7 @@ public sealed class TogetherWindow:EditorWindow {
             string path=EditorUtility.SaveFilePanel("Review code before compiling","",Path.GetFileNameWithoutExtension(r.scriptName),"cs");
             if(path!="")File.WriteAllText(path,r.script);
         });
-        GUILayout.Label("A copy is saved in Library/TogetherDrafts on exit. Saving in Assets may end the session when Unity recompiles.",EditorStyles.wordWrappedLabel);
+        GUILayout.Label("A copy is saved in Library/TogetherDrafts on exit. Saving in Assets may end the session when Unity recompiles.",notice);
     }
     void Edit(string name,string text){
         room.script=text;room.scriptName=name;room.Submit(new Packet{type="pad",key="edit",asset=name,text=text});

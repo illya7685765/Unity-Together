@@ -2,24 +2,25 @@
 
 Edit the same Unity scene from two editors. Host a room, share an invite, and move objects together without leaving Unity.
 
-[**Download for Windows**](https://github.com/illya7685765/Unity-Together/releases/download/v0.2.1/UnityTogether-0.2.1-Windows.zip) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/tag/v0.2.1) · [First room](#first-room-in-five-minutes) · [Test notes](docs/Testing.md)
+[**Download for Windows**](https://github.com/illya7685765/Unity-Together/releases/download/v0.3.0/UnityTogether-0.3.0-Windows.zip) · [Direct ZIP mirror](https://github.com/illya7685765/Unity-Together/raw/main/downloads/UnityTogether-0.3.0-Windows.zip) · [Release notes](https://github.com/illya7685765/Unity-Together/releases/tag/v0.3.0) · [First room](#first-room-in-five-minutes) · [Test notes](docs/Testing.md)
 
 **Unity 6.3 LTS · Windows launcher · Trusted LAN or VPN**
 
-![Unity Together 0.2.1 launcher: project list, Unity versions, install status, and a selected-project panel](docs/launcher-0.2.1.png)
+![Unity Together 0.3.0 — new workspace launcher](docs/launcher-empty-0.3.0.png)
 
-## What's new in 0.2.1
+[Workspace with demo projects](docs/launcher-0.3.0.png)
 
-- **Windows launcher:** a light project table replaces the old cards. See the Unity version and install status at a glance, then select a project to install the plugin from the detail pane. Browse and drag-and-drop still work.
-- **Unity editor panel:** a graphite and olive layout with clearer room controls, restrained buttons, and dedicated tabs for Scene, Chat, Files, Code, and Drafts.
-- **English throughout:** the launcher, editor panel, status messages, errors, setup guide, and release notes are all in English.
-- **Same collaboration workflow:** rooms, live sync, private drafts, per-object review, and reconnection work as before. No protocol changes in this release.
+## What's new in 0.3.0 — Workspace
+
+- **Unified dark workspace:** graphite panels, restrained indigo accents and clear project cards in the Windows launcher.
+- **Live team room:** the Unity editor panel displays the connected team as compact participant cards, with truthful online and host status. No simulated or decorative participants are shown.
+- **Consistent editor controls:** improved navigation, status and credits. Existing collaboration, drafts, locks, code, chat and reconnect behavior remains unchanged; the UT2 transport protocol has not changed.
 
 ## See it in action
 
-![Live editing demonstration: two Unity editors moving cubes in both directions](docs/live-editor.gif)
+The screenshots above were rendered by the actual Windows launcher in its built-in preview mode using demo project names.
 
-Recorded in two real Unity 6.3 LTS editors on one Windows PC over TCP loopback. This earlier recording shows the collaboration workflow, not the new interface. [Verification and limitations](docs/Testing.md#live-editor-test)
+[Watch the earlier live editing recording](docs/live-editor.gif) — two real Unity 6.3 LTS editors on one Windows PC over TCP loopback, recorded before this visual refresh. It demonstrates the collaboration workflow, not the 0.3.0 interface. A new live-editor recording is not included in this release. [Verification and limitations](docs/Testing.md)
 
 > [!IMPORTANT]
 > **Experimental editor tool.** Use a disposable project copy or a clean Git branch. Participants can edit or delete scene objects. Use a trusted private LAN or encrypted VPN. The plugin's TCP traffic is not encrypted; do not expose its port publicly.
@@ -91,3 +92,10 @@ Run `Build.cmd` in a Windows checkout with the .NET Framework 4.x compiler. It b
 | [Issues](https://github.com/illya7685765/Unity-Together/issues) | Report problems with Unity version, steps and expected result. Remove invites and private paths |
 
 Independent community project. No affiliation with Unity Technologies.
+
+## Contributors
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+- **illya7685765** — project maintainer.
+- **ChatGPT** — AI-assisted development, interface design and documentation.

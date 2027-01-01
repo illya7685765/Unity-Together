@@ -41,15 +41,16 @@ class Launcher:Form {
     readonly System.Collections.Generic.List<Project> projects=new System.Collections.Generic.List<Project>();
     readonly ToolTip tips=new ToolTip();
     readonly Tile[] rows=new Tile[3];
-    Tile browse,refresh,help,go,drop;
+    Tile browse,refresh,help,go,drop,about;
     int selected=-1,offset;
     bool demo;
     string history=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"UnityTogether","projects.txt");
-    const int W=832,H=474;
+    const int W=960,H=540;
     static Color C(int hex){return Color.FromArgb(255,(hex>>16)&255,(hex>>8)&255,hex&255);}
-    static readonly Color paper=C(0xf4f2eb),canvas=C(0xfbf9f3),ink=C(0x242722),muted=C(0x5c6157),
-        line=C(0xd3d4c8),rail=C(0x2a2d27),railLine=C(0x50574a),railText=C(0xf1f1e7),railMuted=C(0xb6bdb0),
-        accent=C(0x536349),accentDeep=C(0x3b4b33),tint=C(0xe5ebdd);
+    static readonly Color paper=C(0x141519),canvas=C(0x202228),ink=C(0xf0f2f7),muted=C(0x9ca3b1),
+        line=C(0x333640),rail=C(0x191b20),railLine=C(0x333640),railText=C(0xf0f2f7),railMuted=C(0xa8adbb),
+        accent=C(0x5269dd),accentDeep=C(0x9baaff),tint=C(0x292e44),success=C(0x79d6aa);
+    const string Release="0.3.0";
     static Font Face(int size,bool bold,bool mono){return new Font(mono?"Consolas":bold?"Segoe UI Semibold":"Segoe UI",size,FontStyle.Regular,GraphicsUnit.Pixel);}
     static void TextAt(Graphics g,string s,int x,int y,int w,int h,int size,Color col,bool bold=false,bool center=false,bool path=false,bool mono=false){
         using(var f=Face(size,bold,mono))
@@ -69,6 +70,29 @@ class Launcher:Form {
     static void Box(Graphics g,int x,int y,int w,int h,Color fill,Color stroke){
         using(var b=new SolidBrush(fill))g.FillRectangle(b,x,y,w,h);
         if(stroke.A!=0)using(var p=new Pen(stroke))g.DrawRectangle(p,x,y,w-1,h-1);
+    }
+    static void Card(Graphics g,int x,int y,int w,int h,Color fill,Color stroke,int radius=9){
+        if(w<2||h<2)return;
+        float d=Math.Min(radius*2,Math.Min(w-1,h-1));
+        using(var path=new GraphicsPath()){
+            path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-1-d,y,d,d,270,90);
+            path.AddArc(x+w-1-d,y+h-1-d,d,d,0,90);path.AddArc(x,y+h-1-d,d,d,90,90);path.CloseFigure();
+            using(var b=new SolidBrush(fill))g.FillPath(b,path);
+            if(stroke.A!=0)using(var p=new Pen(stroke))g.DrawPath(p,path);
+        }
+    }
+    static void Dot(Graphics g,int x,int y,Color col,int size=8){
+        using(var b=new SolidBrush(col))g.FillEllipse(b,x,y,size,size);
+    }
+    static void ProjectGlyph(Graphics g,int x,int y,int size,int art){
+        Color[] colors={C(0x667eea),C(0x49ae92),C(0xcf995d)};
+        var c=colors[Math.Abs(art%colors.Length)];
+        Card(g,x,y,size,size,Mix(canvas,c,.25f),Color.Transparent,8);
+        int mx=x+size/2,my=y+size/2;
+        using(var p=new Pen(c,1.8f)){
+            Point top=new Point(mx,my-10),left=new Point(mx-10,my-4),right=new Point(mx+10,my-4),bottom=new Point(mx,my+10),centre=new Point(mx,my+2);
+            g.DrawPolygon(p,new[]{top,right,bottom,left});g.DrawLines(p,new[]{left,centre,right});g.DrawLine(p,centre,bottom);
+        }
     }
     static void Rule(Graphics g,int x1,int y1,int x2,int y2,Color c){
         using(var p=new Pen(c))g.DrawLine(p,x1,y1,x2,y2);
@@ -122,80 +146,84 @@ class Launcher:Form {
     }
     void Try(Action a){try{a();}catch(Exception ex){MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);}}
     static void PaintButton(Graphics g,Tile t){
-        var fill=t.primary?Mix(accent,C(0x657759),t.hoverAmount):Mix(canvas,tint,t.hoverAmount);
+        var fill=t.primary?Mix(accent,C(0x647cf0),t.hoverAmount):Mix(canvas,tint,t.hoverAmount);
         var fg=t.primary?Color.White:ink;
-        if(t.down)fill=t.primary?accentDeep:line;
-        Box(g,0,0,t.Width,t.Height,fill,t.primary?Color.Transparent:line);
-        if(!t.primary)Folder(g,13,10,fg);
-        TextAt(g,t.Text,t.primary?14:42,0,t.Width-51,t.Height,14,fg,true);
-        if(t.primary)Arrow(g,t.Width-27,(t.Height-14)/2,fg);
+        if(t.down)fill=t.primary?C(0x4053b8):line;
+        Card(g,0,0,t.Width,t.Height,fill,t.primary?Color.Transparent:line,7);
+        if(!t.primary)Folder(g,13,(t.Height-16)/2,fg);
+        TextAt(g,t.Text,t.primary?15:40,0,t.Width-45,t.Height,14,fg,true);
+        if(t.primary)Arrow(g,t.Width-26,(t.Height-14)/2,fg);
     }
     void PaintRow(Graphics g,Tile t,int index){
         int i=index+offset;if(i>=projects.Count)return;
         Project p=projects[i];bool active=i==selected;
-        Box(g,0,0,t.Width,t.Height,active?tint:Mix(canvas,C(0xeeeee4),t.hoverAmount),Color.Transparent);
-        Rule(g,0,t.Height-1,t.Width,t.Height-1,line);
-        if(active)Box(g,0,0,3,t.Height-1,accent,Color.Transparent);
-        TextAt(g,(i+1).ToString("00"),14,0,30,t.Height,13,active?accentDeep:muted,mono:true);
-        TextAt(g,p.title,52,8,226,25,17,ink,true);
-        TextAt(g,p.path,52,34,226,20,12,muted,false,false,true);
-        TextAt(g,p.version,294,0,95,t.Height,12,ink,mono:true);
-        TextAt(g,ProjectStatus(p),398,0,105,t.Height,12,p.installed?accentDeep:muted,true);
+        Card(g,0,0,t.Width,t.Height,active?tint:Mix(canvas,C(0x292c35),t.hoverAmount),active?accent:line,9);
+        ProjectGlyph(g,12,12,42,p.art);
+        TextAt(g,p.title,68,7,214,25,17,ink,true);
+        TextAt(g,p.path,68,31,214,23,12,muted,false,false,true);
+        TextAt(g,p.version,291,4,112,23,12,ink,mono:true);
+        Dot(g,294,38,p.installed?success:p.locked?C(0xf0bc75):muted,7);
+        TextAt(g,ProjectStatus(p),308,28,112,26,11,p.installed?success:muted,true);
     }
     protected override void OnPaint(PaintEventArgs e){
         base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         g.Clear(paper);
-        Box(g,0,0,W,64,rail,Color.Transparent);
-        Mark(g,29,20,railText);
-        TextAt(g,"Unity Together",65,0,245,64,22,railText,true);
-        TextAt(g,"WINDOWS  /  0.2.1",650,0,145,64,12,railMuted,mono:true);
-        TextAt(g,"WORKSPACE",29,79,215,20,11,accentDeep,true,mono:true);
-        TextAt(g,"Projects",28,100,250,40,29,ink,true);
-        Rule(g,28,148,543,148,line);
-        if(projects.Count>0){
-            TextAt(g,"#",42,149,30,22,12,muted,mono:true);
-            TextAt(g,"PROJECT",80,149,160,22,11,muted,true,mono:true);
-            TextAt(g,"UNITY",322,149,105,22,11,muted,true,mono:true);
-            TextAt(g,"STATUS",426,149,105,22,11,muted,true,mono:true);
-        }
+        Box(g,0,0,174,H,rail,Color.Transparent);
+        Rule(g,173,0,173,H,railLine);
+        Mark(g,19,26,accentDeep);
+        TextAt(g,"Unity Together",50,14,121,42,16,railText,true);
+        TextAt(g,"WORKSPACE",18,81,140,22,11,railMuted,true,mono:true);
+        Card(g,12,109,150,38,tint,Color.Transparent,7);
+        Folder(g,22,119,accentDeep);
+        TextAt(g,"Projects",54,109,90,38,14,ink,true);
+        TextAt(g,"GUIDE & CREDITS",18,181,140,24,10,muted,true,mono:true);
+        Card(g,12,H-84,150,65,canvas,line,8);
+        Dot(g,25,H-66,success,7);
+        TextAt(g,"Local workspace",39,H-74,109,24,12,ink,true);
+        TextAt(g,"v"+Release,25,H-42,100,20,11,muted,mono:true);
+        TextAt(g,"PROJECTS",194,23,260,22,11,accentDeep,true,mono:true);
+        TextAt(g,"Your workspace",193,44,400,44,31,ink,true);
+        TextAt(g,"Select a project to collaborate.",195,91,248,24,13,muted);
+        TextAt(g,"PROJECT",194,137,220,20,11,muted,true,mono:true);
+        TextAt(g,"UNITY / STATUS",492,137,151,20,11,muted,true,mono:true);
         if(projects.Count>3){
-            int size=Math.Max(12,202*3/projects.Count);
-            Box(g,549,172,3,202,line,Color.Transparent);
-            Box(g,549,172+(202-size)*offset/(projects.Count-3),3,size,accent,Color.Transparent);
+            int size=Math.Max(16,214*3/projects.Count);
+            Box(g,638,167,3,214,line,Color.Transparent);
+            Box(g,638,167+(214-size)*offset/(projects.Count-3),3,size,accent,Color.Transparent);
         }
-        Box(g,566,86,238,318,rail,Color.Transparent);
-        TextAt(g,"SELECTED PROJECT",583,106,201,24,11,railMuted,true,mono:true);
-        Rule(g,583,140,787,140,railLine);
+        Card(g,660,126,280,306,rail,line,12);
+        TextAt(g,"SELECTED PROJECT",680,143,241,23,11,muted,true,mono:true);
         if(selected>=0){
-            var p=projects[selected];
-            TextAt(g,p.title,583,151,201,36,21,railText,true);
-            TextAt(g,p.path,583,190,201,22,12,railMuted,false,false,true);
-            Rule(g,583,224,787,224,railLine);
-            TextAt(g,"UNITY",583,233,68,28,11,railMuted,mono:true);
-            TextAt(g,p.version,660,233,124,28,13,railText,mono:true);
-            TextAt(g,"STATUS",583,266,68,28,11,railMuted,mono:true);
-            TextAt(g,ProjectStatus(p),660,266,126,28,13,railText,true);
+            var p=projects[selected];ProjectGlyph(g,680,177,46,p.art);
+            TextAt(g,p.title,739,174,181,35,20,ink,true);
+            TextAt(g,p.path,680,235,240,23,12,muted,false,false,true);
+            Rule(g,680,267,920,267,railLine);
+            TextAt(g,"UNITY",680,273,85,25,11,railMuted,mono:true);
+            TextAt(g,p.version,775,273,140,25,13,ink,mono:true);
+            TextAt(g,"STATUS",680,304,85,25,11,railMuted,mono:true);
+            Dot(g,777,313,p.installed?success:accentDeep,7);
+            TextAt(g,ProjectStatus(p),791,304,130,25,13,p.installed?success:ink,true);
         }else{
-            TextAt(g,"No project selected",583,151,201,36,20,railText,true);
-            TextAt(g,"Unity 6.3 LTS",583,246,201,28,13,railMuted,mono:true);
+            TextAt(g,"No project selected",680,177,240,31,20,ink,true);
+            TextAt(g,"Browse for a Unity 6.3 project.",680,218,240,23,12,muted);
         }
-        Rule(g,28,417,804,417,line);
+        Rule(g,194,455,940,455,line);
         string note="Drop a project folder anywhere in this window.";
         if(selected>=0){
             var p=projects[selected];
             note=p.installed?"In Unity, open Tools → Unity Together.":p.locked?"Close Unity, then refresh the project list.":!p.version.StartsWith("6000.3.")?"Choose a Unity 6.3 project to install.":"The plugin will be installed in the Packages folder.";
         }
-        TextAt(g,note,29,428,510,31,13,muted);
-        TextAt(g,"Ctrl+O  /  F5",666,428,137,31,12,muted,mono:true);
+        TextAt(g,note,195,469,535,28,13,muted);
+        TextAt(g,"Ctrl+O  /  F5",791,469,145,28,12,muted,mono:true);
+        TextAt(g,"COLLABORATION FOR UNITY 6.3",195,505,510,24,10,muted,true,mono:true);
     }
     void Empty(Graphics g,Tile t){
-        Box(g,0,0,t.Width,t.Height,Mix(canvas,tint,t.hoverAmount),line);
-        int x=23;
-        Folder(g,x,35,accentDeep);
-        TextAt(g,"Drop a Unity project folder",x,63,t.Width-x*2,34,24,ink,true);
-        TextAt(g,"Or click here to browse your computer.",x,105,t.Width-x*2,24,14,muted);
-        Rule(g,x,150,t.Width-x,150,line);
-        TextAt(g,"FOLDER WITH ASSETS AND PROJECTSETTINGS",x,160,t.Width-x*2,24,11,accentDeep,true,mono:true);
+        Card(g,0,0,t.Width,t.Height,Mix(canvas,tint,t.hoverAmount),line,12);
+        int x=25;Folder(g,x,40,accentDeep);
+        TextAt(g,"Choose a Unity project",x,67,t.Width-x*2,34,25,ink,true);
+        TextAt(g,"Drop a folder here, or browse your computer.",x,109,t.Width-x*2,24,14,muted);
+        Rule(g,x,153,t.Width-x,153,line);
+        TextAt(g,"FOLDER WITH ASSETS AND PROJECTSETTINGS",x,164,t.Width-x*2,24,11,accentDeep,true,mono:true);
     }
 
     bool Add(string path){
@@ -292,24 +320,28 @@ class Launcher:Form {
         Text="Unity Together";BackColor=paper;AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;ClientSize=new Size(W,H);
         StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedSingle;
         ShowIcon=false;AllowDrop=true;
-        help=Make("Guide",549,15,88,34,()=>Process.Start("https://github.com/illya7685765/Unity-Together#first-room-in-five-minutes"),(g,t)=>{
-            Box(g,0,0,t.Width,t.Height,Mix(rail,railLine,t.hoverAmount),Color.Transparent);
-            TextAt(g,"Guide",6,0,79,34,13,railText,true,true);
+        help=Make("Guide",12,212,150,36,()=>Process.Start("https://github.com/illya7685765/Unity-Together#first-room-in-five-minutes"),(g,t)=>{
+            Card(g,0,0,t.Width,t.Height,Mix(rail,canvas,t.hoverAmount),Color.Transparent,7);
+            TextAt(g,"Guide  ↗",15,0,130,36,13,railText,true);
         });
-        refresh=Make("Refresh",349,103,36,34,()=>Scan(selected<0?null:projects[selected].path),(g,t)=>{
-            Box(g,0,0,36,34,Mix(canvas,tint,t.hoverAmount),line);
+        about=Make("Contributors",12,252,150,36,()=>MessageBox.Show(this,"Unity Together "+Release+"\n\nProject maintainer: illya7685765\nAI-assisted development and design: ChatGPT\n\nIndependent community project.","Contributors",MessageBoxButtons.OK,MessageBoxIcon.Information),(g,t)=>{
+            Card(g,0,0,t.Width,t.Height,Mix(rail,canvas,t.hoverAmount),Color.Transparent,7);
+            TextAt(g,"Contributors",15,0,130,36,13,railText,true);
+        });
+        refresh=Make("Refresh",450,81,36,34,()=>Scan(selected<0?null:projects[selected].path),(g,t)=>{
+            Card(g,0,0,36,34,Mix(canvas,tint,t.hoverAmount),line,7);
             using(var p=new Pen(ink,1.5f)){
                 g.DrawArc(p,11,10,14,14,20,298);g.DrawLines(p,new[]{new Point(24,7),new Point(24,13),new Point(18,13)});
             }
         });
         tips.SetToolTip(refresh,"Refresh projects (F5)");tips.SetToolTip(help,"Read the guide on GitHub");
-        browse=Make("Browse folder",392,103,151,34,Browse,PaintButton);
+        browse=Make("Browse folder",493,81,150,34,Browse,PaintButton);
         tips.SetToolTip(browse,"Browse folder (Ctrl+O)");
         for(int k=0;k<3;k++){
-            int j=k;rows[k]=Make("Project",28,172+k*68,515,67,()=>SelectProject(offset+j),(g,t)=>PaintRow(g,t,j));
+            int j=k;rows[k]=Make("Project",194,163+k*76,437,66,()=>SelectProject(offset+j),(g,t)=>PaintRow(g,t,j));
         }
-        drop=Make("Choose a project",28,160,515,232,Browse,Empty);
-        go=Make("Install plugin",583,346,204,42,Proceed,PaintButton);go.primary=true;
+        drop=Make("Choose a project",194,163,437,238,Browse,Empty);
+        go=Make("Install plugin",680,366,240,43,Proceed,PaintButton);go.primary=true;
         MouseWheel+=delegate(object sender,MouseEventArgs e){
             int n=Math.Max(0,Math.Min(projects.Count-3,offset-Math.Sign(e.Delta)));
             if(n!=offset){offset=n;SelectProject(Math.Min(offset+2,Math.Max(offset,selected)));}
@@ -329,7 +361,7 @@ class Launcher:Form {
         SelectProject(0);
         using(var b=new Bitmap(W,H)){
             using(var g=Graphics.FromImage(b))OnPaint(new PaintEventArgs(g,ClientRectangle));
-            foreach(var c in new[]{help,browse,refresh})c.DrawToBitmap(b,c.Bounds);
+            foreach(var c in new[]{help,about,browse,refresh})c.DrawToBitmap(b,c.Bounds);
             if(empty)drop.DrawToBitmap(b,drop.Bounds);
             else{foreach(var t in rows)t.DrawToBitmap(b,t.Bounds);go.DrawToBitmap(b,go.Bounds);}
             b.Save(file,System.Drawing.Imaging.ImageFormat.Png);

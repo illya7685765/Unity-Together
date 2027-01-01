@@ -74,3 +74,8 @@ Run the same loopback fixture to cover a private guest draft, three types of pro
 4. Disconnect the guest's TCP connection without closing either editor. Change a host object. The guest should display reconnection status, then open the latest scene with no extra cubes. Check for a saved local copy if the guest scene was dirty.
 
 External TCP/LAN/VPN across two PCs remains out of this test.
+
+
+## 0.3.0 Workspace refresh
+
+Verified on Windows using Unity 6000.3.20f1: the .NET Framework launcher compiled, the existing two-peer TCP transport test passed (Unicode, 2 MB payloads, 100 ordered frames, reverse update and disconnect), the launcher installed version 0.3.0 into a disposable project, and Unity compiled the embedded editor package and passed its scene creation/update/deletion smoke check in batch mode. The launcher screenshots are real output from its built-in preview mode. The redesigned live editor panel was compiled but was not captured or interactively tested; the older live-editor footage remains historical. Multi-PC LAN/VPN behavior was not retested. The room wire protocol is unchanged.
